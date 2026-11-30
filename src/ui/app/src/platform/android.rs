@@ -56,6 +56,15 @@ pub fn bottom_inset(content_bottom: f32, window_bottom: Option<f32>) -> f32 {
     content_bottom.max(window_bottom.unwrap_or(0.))
 }
 
+/// The top inset the shell must clear (REQ-UI-15). `content_top` is
+/// gpui-mobile's content-rect measurement; `window_cutout` is the live
+/// display-cutout bottom edge. The safe band must cover the whole punch hole,
+/// so the larger value is the one that keeps content off the hole — the
+/// content rect can report a top that only clears the status bar.
+pub fn top_inset(content_top: f32, window_cutout: Option<f32>) -> f32 {
+    content_top.max(window_cutout.unwrap_or(0.))
+}
+
 /// Marshal a core [`NotificationCommand`] into the plain-data wire form
 /// (REQ-PLT-02): the `screen` route crosses as an empty string when the
 /// command has none.
@@ -630,6 +639,18 @@ mod tests {
         assert_eq!(bottom_inset(0., None), 0.);
     }
 
+    /// @req REQ-UI-15 The content rect can report a top that only clears the
+    /// status bar; the live cutout bottom edge is what keeps content off the
+    /// punch hole.
+    #[test]
+    fn top_inset_clears_the_punch_hole() {
+        assert_eq!(top_inset(0., Some(48.)), 48.);
+        assert_eq!(top_inset(48., Some(48.)), 48.);
+        assert_eq!(top_inset(48., Some(0.)), 48.);
+        assert_eq!(top_inset(48., None), 48.);
+        assert_eq!(top_inset(0., None), 0.);
+    }
+
     /// @req REQ-PLT-02 FireNow marshals to kind 0 with channel; no channel
     /// becomes the empty string (Kotlin default-channel fallback).
     #[test]
@@ -1111,9 +1132,31 @@ mod jni_bridge {
         super::is_dark_from_ui_mode(ui_mode.unwrap_or(0))
     }
 
+    /// The Activity's live display-cutout bottom edge in logical px
+    /// (REQ-UI-15). Reads the value cached from `WindowInsets` by
+    /// `SnackPilotActivity.installInsetsListener`.
+    pub fn window_cutout_bottom() -> Option<f32> {
+        let px = attach(|env| {
+            let value = call_static(env, "cutoutBottomPx", jni::jni_sig!("()I"), &[])?;
+            match value {
+                JValueOwned::Int(px) => Ok(px),
+                _ => Ok(0),
+            }
+        })
+        .ok()?;
+        if px <= 0 {
+            return None;
+        }
+        let scale = gpui_mobile::android::jni::platform()
+            .and_then(|platform| platform.primary_window())
+            .map(|window| window.scale_factor())
+            .unwrap_or(1.);
+        Some(px as f32 / scale.max(f32::EPSILON))
+    }
+
     /// The Activity's live bottom system-bar inset in logical px (REQ-UI-15).
     /// Reads the value cached from `WindowInsets` by
-    /// `SnackPilotActivity.installBottomInsetListener`.
+    /// `SnackPilotActivity.installInsetsListener`.
     pub fn window_bottom_inset() -> Option<f32> {
         let px = attach(|env| {
             let value = call_static(env, "bottomInsetPx", jni::jni_sig!("()I"), &[])?;
@@ -1857,7 +1900,8 @@ mod jni_bridge {
 
 #[cfg(target_os = "android")]
 pub use jni_bridge::{
-    install_debug_platform, install_debug_session, is_dark, window_bottom_inset, JniBridge,
+    install_debug_platform, install_debug_session, is_dark, window_bottom_inset,
+    window_cutout_bottom, JniBridge,
 };
 
 /// Process-wide request registry the JNI resolvers resolve into; shared by

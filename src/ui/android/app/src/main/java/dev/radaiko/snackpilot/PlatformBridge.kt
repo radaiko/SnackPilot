@@ -125,6 +125,20 @@ object PlatformBridge {
     @JvmStatic
     fun bottomInsetPx(): Int = bottomInsetPxValue
 
+    /** Bottom edge of the top-edge display cutout in physical px, cached from
+     *  the Activity's live WindowInsets. The shell reserves this as its top
+     *  band so no content draws over the punch hole (REQ-UI-15). */
+    @Volatile
+    private var cutoutBottomPxValue = 0
+
+    @JvmStatic
+    fun setCutoutBottomPx(px: Int) {
+        cutoutBottomPxValue = px
+    }
+
+    @JvmStatic
+    fun cutoutBottomPx(): Int = cutoutBottomPxValue
+
     // ---- credentials (REQ-PLT-01) ----
 
     @JvmStatic

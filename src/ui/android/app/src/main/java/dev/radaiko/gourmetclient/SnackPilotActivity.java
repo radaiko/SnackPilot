@@ -60,7 +60,7 @@ public class SnackPilotActivity extends NativeActivity {
         PlatformBridge.INSTANCE.setActivity(this);
         // Installed before NativeActivity's super.onCreate starts the native
         // app, so the first WindowInsets dispatch is cached before any frame.
-        installBottomInsetListener();
+        installInsetsListener();
         if (!sNativeLibLoaded) {
             try {
                 // Query the real activity, not getComponentName(): launched from
@@ -103,10 +103,11 @@ public class SnackPilotActivity extends NativeActivity {
     /**
      * The window's content rect can report no bottom inset when the system uses
      * gesture navigation (the bar is transparent), which left the tab bar over
-     * the gesture indicator. Cache the live system-bar bottom inset for the
-     * shell instead (SPI-2); a three-button bar reports the same value here.
+     * the gesture indicator. Cache the live system-bar bottom inset and the
+     * top-edge display cutout for the shell instead (SPI-2); a three-button
+     * bar reports the same value here.
      */
-    private void installBottomInsetListener() {
+    private void installInsetsListener() {
         getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
             int bottom;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -115,9 +116,34 @@ public class SnackPilotActivity extends NativeActivity {
                 bottom = insets.getStableInsetBottom();
             }
             PlatformBridge.setBottomInsetPx(bottom);
+            PlatformBridge.setCutoutBottomPx(cutoutBottomPx(insets));
             return insets;
         });
         getWindow().getDecorView().requestApplyInsets();
+    }
+
+    /**
+     * The bottom edge of the top-edge display cutout, in physical px. The
+     * shell reserves this as its top band so no content draws over the punch
+     * hole: the safe inset is the system's guaranteed-safe value, and the
+     * bounding rect is the actual hole — take the larger of the two. A
+     * bottom-edge cutout (none on the portrait-locked app) is ignored.
+     */
+    private static int cutoutBottomPx(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return 0;
+        }
+        android.view.DisplayCutout cutout = insets.getDisplayCutout();
+        if (cutout == null) {
+            return 0;
+        }
+        int bottom = cutout.getSafeInsetTop();
+        for (android.graphics.Rect rect : cutout.getBoundingRects()) {
+            if (rect.top <= 1) {
+                bottom = Math.max(bottom, rect.bottom);
+            }
+        }
+        return bottom;
     }
 
     @Override

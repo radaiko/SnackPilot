@@ -361,7 +361,9 @@ pub(crate) fn dispatch_refresh(model: &Arc<AppModel>, intent: RefreshIntent, cx:
 /// host platform. Android asks the live window, and takes the larger of its
 /// content-rect and system-bar bottom insets: gesture navigation's transparent
 /// bar can leave the content rect at 0 while the gesture indicator still
-/// overlays the window (SPI-2). iOS reads the inset of the GPUI view itself,
+/// overlays the window (SPI-2). The top takes the larger of the content rect
+/// and the live display-cutout bottom edge, so the whole punch hole is always
+/// reserved (REQ-UI-15). iOS reads the inset of the GPUI view itself,
 /// which is the inset that is *left* for the content: the host anchors that
 /// view inside a UIKit view (`Host/App.swift`: `safeAreaLayoutGuide.topAnchor`
 /// and the keyboard layout guide), so the view's own `safeAreaInsets` is 0 once
@@ -387,7 +389,10 @@ fn safe_area() -> (f32, f32, f32, f32) {
         };
         let (top, bottom, left, right) = measured;
         return (
-            top,
+            crate::platform::android::top_inset(
+                top,
+                crate::platform::android::window_cutout_bottom(),
+            ),
             crate::platform::android::bottom_inset(
                 bottom,
                 crate::platform::android::window_bottom_inset(),
