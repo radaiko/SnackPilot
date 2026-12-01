@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use gpui::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::InputState;
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", target_os = "android"))]
 use gpui_kit::component::WindowExt;
 use gpui_kit::component::{Icon, Sizable, Theme, ThemeMode};
 use snackpilot_model::desktop::{HostKind, LayoutMode};
