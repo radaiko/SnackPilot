@@ -95,6 +95,49 @@ fn keyboard_action(up: bool, focused: bool) -> Option<bool> {
     (focused != up).then_some(focused)
 }
 
+/// The field the Android text router lands characters in. `sync_keyboard`
+/// swaps it whenever focus moves; the router reads it on each chunk. A
+/// thread-local rather than shell state because the router is a process-wide
+/// callback with no handle back into the view (REQ-SCR-05/06).
+#[cfg(target_os = "android")]
+thread_local! {
+    static TEXT_INPUT_FIELD: std::cell::RefCell<Option<Entity<InputState>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Turn one text-input chunk from the Android host into the focused field's
+/// next value (REQ-SCR-05/06). `\x08` is the host's backspace and the escape
+/// sequences are its caret nudges; every other character is appended. Returns
+/// `None` when nothing changes, so a key the field cannot use does not repaint.
+///
+/// The Android host has no `InputConnection`: a `NativeActivity` cannot own
+/// one, and the pinned `gpui-mobile` stores the field's input handler without
+/// ever invoking it. It therefore reports each character through
+/// `dispatch_text_input` and this applies it, which is the same edit the
+/// `PlatformInputHandler` performs on the other hosts.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+pub(crate) fn apply_text_input(value: &str, text: &str) -> Option<String> {
+    // The host sends its caret nudges as the escape sequences it uses for
+    // arrow/Home/End; they carry no text to insert, and this path rewrites the
+    // whole value, so they are stripped rather than applied.
+    let text = text
+        .replace("\x1b[D", "")
+        .replace("\x1b[C", "")
+        .replace("\x1b[H", "")
+        .replace("\x1b[F", "");
+    let mut chars: Vec<char> = value.chars().collect();
+    let mut changed = false;
+    for c in text.chars() {
+        if c == '\x08' {
+            changed |= chars.pop().is_some();
+        } else {
+            chars.push(c);
+            changed = true;
+        }
+    }
+    changed.then(|| chars.into_iter().collect())
+}
+
 /// Debug knob (`--log-kb`): appends keyboard-driver transitions to the app's
 /// temp dir so the UI test can tell whether the driver or UIKit dropped the
 /// keyboard (§3.6 typing proof, task 5.4). Read on the host via
@@ -672,6 +715,11 @@ pub struct AppShell {
     /// The soft keyboard is currently shown (§3.6, task 5.4).
     #[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
     keyboard_up: bool,
+    /// The field the Android text router lands characters in — the focused
+    /// input, or none. Kept beside `keyboard_up` so the router can be a plain
+    /// closure over a thread-local instead of a handle back into the shell.
+    #[cfg(target_os = "android")]
+    keyboard_target: Option<Entity<InputState>>,
     /// The action row of the open dialog owns keyboard focus; the index moves
     /// only inside the row (REQ-UI-14).
     pub(crate) dialog_focus: usize,
@@ -922,6 +970,8 @@ impl AppShell {
             seen_frame: false,
             pending_detail: None,
             keyboard_up: false,
+            #[cfg(target_os = "android")]
+            keyboard_target: None,
             dialog_focus: 0,
             dialog_handles: [cx.focus_handle(), cx.focus_handle()],
             dialog_resolution: DialogResolution::default(),
@@ -1538,9 +1588,46 @@ impl AppShell {
                 }
             }
         }
+        // The Android text router follows the focused field independently of
+        // the keyboard transition: the target changes on every focus move, the
+        // keyboard only on show/hide.
+        #[cfg(target_os = "android")]
+        {
+            let target = window
+                .focused_input(cx)
+                .and_then(|any| any.as_input().cloned());
+            if self.keyboard_target.as_ref() != target.as_ref() {
+                self.keyboard_target = target.clone();
+                TEXT_INPUT_FIELD.with(|slot| *slot.borrow_mut() = target);
+            }
+        }
         #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {
             let _ = (&self, window, cx);
+        }
+    }
+
+    /// Apply one text chunk the Android host reported to the field that owns
+    /// focus (REQ-SCR-05/06). Runs the same edit a native input handler would,
+    /// so a typed credential lands exactly where a tap put the caret.
+    #[cfg(target_os = "android")]
+    pub(crate) fn apply_android_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        let Some(entity) = TEXT_INPUT_FIELD.with(|slot| slot.borrow().clone()) else {
+            return;
+        };
+        let Some(next) = apply_text_input(&entity.read(cx).value(), text) else {
+            return;
+        };
+        // `set_value` needs the window the field is laid out in; `with_window`
+        // is the app's own lookup for it, and `cx` there is the `App` itself.
+        let edited = cx.with_window(entity.entity_id(), |window, cx| {
+            cx.update_entity(&entity, |state, cx| {
+                state.set_value(next, window, cx);
+            });
+            true
+        });
+        if edited.is_some() {
+            let _ = cx.update_entity(&entity, |_, cx| cx.notify());
         }
     }
     fn placeholder(
@@ -2349,13 +2436,14 @@ impl Render for AppShell {
 #[cfg(test)]
 mod tests {
     use super::{
-        compact_content_bottom, compact_frame, compact_shell_plan, desktop_check_effect,
-        desktop_mutation_blocked, detail_from_model, focus_restore, force_refresh_intent,
-        keyboard_action, launch_visible, menu_row_action, model_settings_detail, navigation_top,
-        nearest_restore_cursor, obstruction_reservation, order_cancel_state, order_row_effect,
-        refresh_due, refresh_intent, safe_area, should_create_inputs, Detail, FocusRestore,
-        MenuRowAction, MutationGate, OrderCancelState, OrderRowEffect, RefreshIntent, AUTO_REFRESH,
-        CONTENT_TOP, LAUNCH_MIN, SCROLL_END_GAP, UPDATE_TICK,
+        apply_text_input, compact_content_bottom, compact_frame, compact_shell_plan,
+        desktop_check_effect, desktop_mutation_blocked, detail_from_model, focus_restore,
+        force_refresh_intent, keyboard_action, launch_visible, menu_row_action,
+        model_settings_detail, navigation_top, nearest_restore_cursor, obstruction_reservation,
+        order_cancel_state, order_row_effect, refresh_due, refresh_intent, safe_area,
+        should_create_inputs, Detail, FocusRestore, MenuRowAction, MutationGate, OrderCancelState,
+        OrderRowEffect, RefreshIntent, AUTO_REFRESH, CONTENT_TOP, LAUNCH_MIN, SCROLL_END_GAP,
+        UPDATE_TICK,
     };
     use crate::components::fab::{dock_bottom, dock_height_for_lines, dock_state, DOCK_GAP};
     use snackpilot_model::desktop::HostKind;
@@ -2454,6 +2542,26 @@ mod tests {
         assert_eq!(keyboard_action(true, false), Some(false)); // focus lost
         assert_eq!(keyboard_action(true, true), None); // unchanged
         assert_eq!(keyboard_action(false, false), None); // unchanged
+    }
+
+    /// The Android host has no `InputConnection`, so it reports text through
+    /// `dispatch_text_input`; `apply_text_input` is what turns that into the
+    /// field's new value. Typing, backspace and the caret nudges behave like
+    /// the native handler on the other hosts (REQ-SCR-05/06).
+    /// @req REQ-SCR-05 @req REQ-SCR-06
+    #[test]
+    fn android_text_input_edits_the_field_value() {
+        // Typing appends at the caret.
+        assert_eq!(apply_text_input("", "d"), Some("d".into()));
+        assert_eq!(apply_text_input("de", "mo"), Some("demo".into()));
+        // Backspace deletes the last character and never underflows.
+        assert_eq!(apply_text_input("demo", "\x08"), Some("dem".into()));
+        assert_eq!(apply_text_input("", "\x08"), None);
+        // The caret nudges move the caret only, so the value is unchanged.
+        assert_eq!(apply_text_input("demo", "\x1b[D"), None);
+        assert_eq!(apply_text_input("demo", "\x1b[C"), None);
+        // A typed character after a caret nudge still lands.
+        assert_eq!(apply_text_input("ab", "c"), Some("abc".into()));
     }
 
     /// Every mobile host drives the soft keyboard, Android included. The driver

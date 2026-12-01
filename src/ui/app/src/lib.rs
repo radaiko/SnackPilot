@@ -21,11 +21,11 @@ mod mobile;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Root, Theme, ThemeMode};
 use gpui_kit::prelude::*;
+#[cfg(target_os = "android")]
+use gpui_kit::AsyncApp;
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 use gpui_kit::{div, Context, Entity, Window};
 use gpui_kit::{App, WindowOptions};
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
-
 /// The spike root view: tab labels plus a tappable counter.
 pub struct SpikeRoot {
     count: usize,
@@ -428,6 +428,8 @@ pub fn mount(cx: &mut App) {
         return;
     }
     cx.bind_keys(mobile_key_bindings());
+    #[cfg(target_os = "android")]
+    install_text_input_router();
     cx.open_window(
         WindowOptions {
             window_bounds: None,
@@ -438,11 +440,62 @@ pub fn mount(cx: &mut App) {
             window.focus(&content.read(cx).shell_focus(), cx);
             #[cfg(debug_assertions)]
             evidence::install_detail(&content, window, cx);
+            #[cfg(target_os = "android")]
+            start_text_input_drain(content.clone(), cx);
             cx.new(|cx| Root::new(content, window, cx))
         },
     )
     .expect("open spike window");
     cx.activate(true);
+}
+
+/// Text chunks the Android host reported and nothing has applied yet.
+#[cfg(target_os = "android")]
+static PENDING_TEXT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Route the Android host's text input into the focused field (REQ-SCR-05/06).
+///
+/// A `NativeActivity` cannot own an `InputConnection`, and the pinned
+/// `gpui-mobile` stores the field's `PlatformInputHandler` without ever calling
+/// it, so a character the IME produces has no path into the text field.
+/// `gpui_mobile::dispatch_text_input` is the library's hook for exactly this
+/// case and has no listener on Android; this router becomes that listener.
+///
+/// The callback fires on the host's native loop thread, where there is no
+/// `App` to borrow, so it only queues. [`start_text_input_drain`] applies the
+/// queued chunks from the UI thread.
+#[cfg(target_os = "android")]
+fn install_text_input_router() {
+    gpui_mobile::set_text_input_callback(Some(Box::new(|text: &str| {
+        PENDING_TEXT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(text.to_string());
+    })));
+}
+
+/// Apply queued Android text input every 50 ms — the same foreground poll the
+/// shell already runs for model notifications, so a typed character lands
+/// within a frame or two of the key event.
+#[cfg(target_os = "android")]
+fn start_text_input_drain(shell: Entity<app::AppShell>, cx: &mut App) {
+    let shell = shell.downgrade();
+    cx.spawn(async move |cx: &mut AsyncApp| loop {
+        cx.background_executor()
+            .timer(std::time::Duration::from_millis(50))
+            .await;
+        let chunk = PENDING_TEXT.lock().unwrap_or_else(|e| e.into_inner()).pop();
+        let Some(chunk) = chunk else {
+            continue;
+        };
+        if shell
+            .update(cx, |shell, cx| shell.apply_android_text(&chunk, cx))
+            .is_err()
+        {
+            break;
+        }
+    })
+    .detach();
 }
 
 /// Shared init for every host: bundled Inter fonts, kit init, light theme.
