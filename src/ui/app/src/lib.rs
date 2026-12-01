@@ -451,7 +451,8 @@ pub fn mount(cx: &mut App) {
 
 /// Text chunks the Android host reported and nothing has applied yet.
 #[cfg(target_os = "android")]
-static PENDING_TEXT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+static PENDING_TEXT: std::sync::Mutex<std::collections::VecDeque<String>> =
+    std::sync::Mutex::new(std::collections::VecDeque::new());
 
 /// Route the Android host's text input into the focused field (REQ-SCR-05/06).
 ///
@@ -470,13 +471,18 @@ fn install_text_input_router() {
         PENDING_TEXT
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .push(text.to_string());
+            .push_back(text.to_string());
     })));
 }
 
 /// Apply queued Android text input every 50 ms — the same foreground poll the
 /// shell already runs for model notifications, so a typed character lands
 /// within a frame or two of the key event.
+///
+/// The whole queue is drained per tick, in arrival order, joined into one edit:
+/// a fast burst (a paste, or `adb shell input text`) queues several characters
+/// between two ticks, and taking one per tick would both lag and split one edit
+/// into many.
 #[cfg(target_os = "android")]
 fn start_text_input_drain(shell: gpui::Entity<app::AppShell>, cx: &mut App) {
     let shell = shell.downgrade();
@@ -484,10 +490,14 @@ fn start_text_input_drain(shell: gpui::Entity<app::AppShell>, cx: &mut App) {
         cx.background_executor()
             .timer(std::time::Duration::from_millis(50))
             .await;
-        let chunk = PENDING_TEXT.lock().unwrap_or_else(|e| e.into_inner()).pop();
-        let Some(chunk) = chunk else {
+        let chunk: String = PENDING_TEXT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .drain(..)
+            .collect();
+        if chunk.is_empty() {
             continue;
-        };
+        }
         if shell
             .update(cx, |shell, cx| shell.apply_android_text(&chunk, cx))
             .is_err()

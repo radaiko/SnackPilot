@@ -117,17 +117,20 @@ thread_local! {
 /// `PlatformInputHandler` performs on the other hosts.
 #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
 pub(crate) fn apply_text_input(value: &str, text: &str) -> Option<String> {
-    // The host sends its caret nudges as the escape sequences it uses for
-    // arrow/Home/End; they carry no text to insert, and this path rewrites the
-    // whole value, so they are stripped rather than applied.
-    let text = text
-        .replace("\x1b[D", "")
-        .replace("\x1b[C", "")
-        .replace("\x1b[H", "")
-        .replace("\x1b[F", "");
     let mut chars: Vec<char> = value.chars().collect();
     let mut changed = false;
-    for c in text.chars() {
+    // The host reports its caret nudges as the escape sequences it uses for
+    // arrow/Home/End. They carry no text, and this path rewrites the whole
+    // value, so a sequence is consumed and skipped where it appears.
+    const NUDGES: [&str; 4] = ["\x1b[D", "\x1b[C", "\x1b[H", "\x1b[F"];
+    let mut rest = text;
+    while !rest.is_empty() {
+        if let Some(nudge) = NUDGES.iter().find(|n| rest.starts_with(*n)) {
+            rest = &rest[nudge.len()..];
+            continue;
+        }
+        let c = rest.chars().next().expect("non-empty");
+        rest = &rest[c.len_utf8()..];
         if c == '\x08' {
             changed |= chars.pop().is_some();
         } else {
@@ -2554,12 +2557,18 @@ mod tests {
         // Typing appends at the caret.
         assert_eq!(apply_text_input("", "d"), Some("d".into()));
         assert_eq!(apply_text_input("de", "mo"), Some("demo".into()));
+        // A burst arrives as one joined chunk and keeps its order.
+        assert_eq!(apply_text_input("", "demo"), Some("demo".into()));
         // Backspace deletes the last character and never underflows.
         assert_eq!(apply_text_input("demo", "\x08"), Some("dem".into()));
         assert_eq!(apply_text_input("", "\x08"), None);
         // The caret nudges move the caret only, so the value is unchanged.
         assert_eq!(apply_text_input("demo", "\x1b[D"), None);
         assert_eq!(apply_text_input("demo", "\x1b[C"), None);
+        // A nudge inside a chunk is consumed where it appears, not swallowed
+        // with the text around it.
+        assert_eq!(apply_text_input("", "ab\x1b[Dc"), Some("abc".into()));
+        assert_eq!(apply_text_input("abc", "d\x08\x08e"), Some("abe".into()));
         // A typed character after a caret nudge still lands.
         assert_eq!(apply_text_input("ab", "c"), Some("abc".into()));
     }
