@@ -88,9 +88,9 @@ fn detail_from_model(detail: Option<ModelSettingsDetail>) -> Detail {
     }
 }
 
-/// iOS keyboard driver decision: `Some(true)` show, `Some(false)` hide,
+/// Mobile keyboard driver decision: `Some(true)` show, `Some(false)` hide,
 /// `None` no change (§3.6 typing proof, task 5.4).
-#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
 fn keyboard_action(up: bool, focused: bool) -> Option<bool> {
     (focused != up).then_some(focused)
 }
@@ -669,8 +669,8 @@ pub struct AppShell {
     /// Debug knob (`--detail=login|automaten`): opens that credential screen
     /// on the first frame so a UI test can reach it without navigation.
     pending_detail: Option<Detail>,
-    /// iOS: whether the soft keyboard is currently shown (§3.6, task 5.4).
-    #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+    /// The soft keyboard is currently shown (§3.6, task 5.4).
+    #[cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
     keyboard_up: bool,
     /// The action row of the open dialog owns keyboard focus; the index moves
     /// only inside the row (REQ-UI-14).
@@ -1250,8 +1250,8 @@ impl AppShell {
         self.dialog_focus = dialog.initial_focus();
         self.dialog_resolution.reset();
         self.dialog = Some(dialog);
-        // iOS: an alert must not sit behind the soft keyboard (§4.1).
-        #[cfg(target_os = "ios")]
+        // A dialog must not sit behind the soft keyboard (§4.1).
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         {
             kb_log("set_dialog hides keyboard");
             gpui_mobile::hide_keyboard();
@@ -1511,13 +1511,17 @@ impl AppShell {
         cx.stop_propagation();
     }
 
-    /// iOS soft-keyboard driver (§3.6, task 5.4): gpui-mobile creates the
+    /// Mobile soft-keyboard driver (§3.6, task 5.4): gpui-mobile creates the
     /// native text input view hidden, so nothing raises the keyboard on its
     /// own. gpui re-runs `render` on every repaint, so polling the focused
     /// input here reacts to a tap-to-focus (focus change ⇒ repaint) and keeps
     /// the keyboard in sync without patching the library.
+    ///
+    /// Android needs it too: a `NativeActivity` never attaches an input
+    /// connection by itself, so without an IME the app receives no key events
+    /// at all — not from the soft keyboard and not from `adb` injection.
     fn sync_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        #[cfg(target_os = "ios")]
+        #[cfg(any(target_os = "ios", target_os = "android"))]
         if self.dialog.is_none() {
             let focused = window.has_focused_input(cx);
             if let Some(show) = keyboard_action(self.keyboard_up, focused) {
@@ -1534,7 +1538,7 @@ impl AppShell {
                 }
             }
         }
-        #[cfg(not(target_os = "ios"))]
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         {
             let _ = (&self, window, cx);
         }
@@ -2441,7 +2445,8 @@ mod tests {
     }
 
     /// The soft keyboard follows focus changes and stays put otherwise
-    /// (§3.6 typing proof; the iOS side is proven by the XCUITest run).
+    /// (§3.6 typing proof; the iOS side is proven by the XCUITest run, the
+    /// Android side by the emulator run in the cutout evaluation).
     /// @req REQ-SCR-06
     #[test]
     fn keyboard_follows_focus_changes() {
@@ -2449,6 +2454,17 @@ mod tests {
         assert_eq!(keyboard_action(true, false), Some(false)); // focus lost
         assert_eq!(keyboard_action(true, true), None); // unchanged
         assert_eq!(keyboard_action(false, false), None); // unchanged
+    }
+
+    /// Every mobile host drives the soft keyboard, Android included. The driver
+    /// is compiled for `ios` and `android`; on Android a `NativeActivity` never
+    /// attaches an input connection by itself, so a driver that ran on iOS only
+    /// left the app unable to receive *any* key event — the soft keyboard's and
+    /// `adb` injection's alike.
+    #[test]
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    fn keyboard_driver_runs_on_every_mobile_host() {
+        assert_eq!(keyboard_action(false, true), Some(true));
     }
 
     /// The compact shell keeps one root, one navigation and one content frame
