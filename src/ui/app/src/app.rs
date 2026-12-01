@@ -437,7 +437,7 @@ fn safe_area() -> (f32, f32, f32, f32) {
         return (
             crate::platform::android::top_inset(
                 top,
-                crate::platform::android::window_cutout_bottom(),
+                crate::platform::android::window_cutout().map(|c| c.safe_top.max(c.hole_bottom)),
             ),
             crate::platform::android::bottom_inset(
                 bottom,
@@ -451,6 +451,18 @@ fn safe_area() -> (f32, f32, f32, f32) {
     {
         gpui_mobile::safe_area_insets()
     }
+}
+
+/// The live display cutout, read once per frame by the shell. Android is the
+/// only host with a punch hole; every other host reports none.
+#[cfg(target_os = "android")]
+fn cutout() -> crate::platform::android::Cutout {
+    crate::platform::android::window_cutout().unwrap_or_default()
+}
+
+#[cfg(not(target_os = "android"))]
+fn cutout() -> crate::platform::android::Cutout {
+    crate::platform::android::Cutout::default()
 }
 
 /// Breathing room between the measured safe-area top and the compact screen's
@@ -1834,13 +1846,20 @@ impl AppShell {
                         cx,
                     ),
                     MenuRowAction::Toggle => {
-                        self.align_day_strip(state, page_width, theme);
+                        // A top-left punch hole pushes the day strip's first
+                        // chip past the hole's right edge, narrowing the row
+                        // the gesture and the paint both reason about
+                        // (REQ-UI-15). The row's own gutter still applies
+                        // inside the inset, so it gives that gutter back.
+                        let lead_in = cutout().strip_lead_in(page_width, theme.scale.space_4);
+                        let viewport = (page_width - lead_in).max(1.);
+                        self.align_day_strip(state, viewport, theme);
                         let days = state
                             .menu_snapshot
                             .as_ref()
                             .map(|snapshot| snapshot.available_dates.len())
                             .unwrap_or(0);
-                        let strip_offset = self.strip.painted(days, page_width, theme);
+                        let strip_offset = self.strip.painted(days, viewport, theme);
                         menus_tab(
                             state,
                             self.model.as_ref(),
@@ -1851,6 +1870,7 @@ impl AppShell {
                             // page width comes from the column the shell laid
                             // out — the same number the screen is drawn at.
                             page_width,
+                            lead_in,
                             &self.menus_scroll,
                             cx,
                         )
@@ -2320,6 +2340,10 @@ impl Render for AppShell {
                 .flex()
                 .flex_col()
                 .min_h(px(0.));
+            // A top-left punch hole narrows the day strip itself
+            // (`menus_tab`), so the shell adds no spacer here: the column lays
+            // out vertically, and a sibling above the row could never shift it
+            // sideways (REQ-UI-15).
             if let Some(banner) = banner {
                 column = column.child(banner);
             }

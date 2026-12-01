@@ -56,6 +56,45 @@ pub fn bottom_inset(content_bottom: f32, window_bottom: Option<f32>) -> f32 {
     content_bottom.max(window_bottom.unwrap_or(0.))
 }
 
+/// The display cutout the shell lays around: the system's safe insets plus the
+/// hole's own bounding rect, all in logical px.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Cutout {
+    /// The system's `safeInsetLeft`/`Top`.
+    pub safe_left: f32,
+    pub safe_right: f32,
+    pub safe_top: f32,
+    /// The bounding rect of the top-edge hole (Android's `DisplayCutout`
+    /// rect, with `top` reported as its bottom edge here).
+    pub hole_left: f32,
+    pub hole_right: f32,
+    pub hole_bottom: f32,
+}
+
+impl Cutout {
+    /// The inset the shell's top band must clear: the hole's bottom edge, or
+    /// the safe inset when it reaches further down.
+    pub fn top_inset(&self, content_top: f32) -> f32 {
+        content_top.max(self.safe_top).max(self.hole_bottom)
+    }
+
+    /// How far the day strip must be pushed in so its first chip clears a
+    /// top-left hole (REQ-UI-15): the strip is a horizontal row that slides
+    /// under the hole, so a vertical band alone never frees it. `chip_left` is
+    /// where the first chip would start without a hole — the row's own gutter
+    /// — so the inset is the hole's right edge less that gutter: the chip then
+    /// begins exactly at the hole's edge. Only a hole in the left third counts:
+    /// the row's first chips sit there, and a hole further right is never
+    /// reached by them.
+    pub fn strip_lead_in(&self, column_width: f32, chip_left: f32) -> f32 {
+        let limit = column_width / 3.;
+        if self.hole_left > limit {
+            return 0.;
+        }
+        (self.hole_right - chip_left).max(0.)
+    }
+}
+
 /// The top inset the shell must clear (REQ-UI-15). `content_top` is
 /// gpui-mobile's content-rect measurement; `window_cutout` is the live
 /// display-cutout bottom edge. The safe band must cover the whole punch hole,
@@ -425,7 +464,6 @@ fn java_exception_message(java: &str, jni: Option<&str>) -> String {
 mod tests {
     use super::*;
     use std::sync::Mutex;
-
     #[derive(Default)]
     struct Call {
         method: String,
@@ -649,6 +687,49 @@ mod tests {
         assert_eq!(top_inset(48., Some(0.)), 48.);
         assert_eq!(top_inset(48., None), 48.);
         assert_eq!(top_inset(0., None), 0.);
+    }
+
+    /// @req REQ-UI-15 A top-left punch hole sits over the sliding day strip:
+    /// the reserved top band keeps the row below the hole, and the hole's own
+    /// right edge is how far the strip must start in so no day rests under it.
+    #[test]
+    fn cutout_band_covers_the_hole_and_leads_the_day_strip_past_it() {
+        // The emulator's top-left hole at a 2.625 scale (1080 px, 411 logical):
+        // bounding rect x 0..136 px = 0..51.8 logical, depth 136 px = 51.8.
+        let hole = Cutout {
+            safe_left: 0.,
+            safe_right: 0.,
+            safe_top: 51.8,
+            hole_left: 0.,
+            hole_right: 51.8,
+            hole_bottom: 51.8,
+        };
+        // The band reserves the whole hole depth.
+        assert_eq!(hole.top_inset(0.), 51.8);
+        assert_eq!(hole.top_inset(60.), 60., "a taller status bar still wins");
+        // The first chip sits at the 16 px gutter, so the inset is the hole's
+        // right edge less that gutter: the chip then starts at 51.8 exactly.
+        assert_eq!(hole.strip_lead_in(379., 16.), 35.8);
+        // A hole at the centre (x 188..205) is never reached by the leading
+        // chips and costs nothing.
+        let centred = Cutout {
+            hole_left: 188.,
+            hole_right: 205.,
+            ..hole
+        };
+        assert_eq!(centred.strip_lead_in(379., 16.), 0.);
+        // A hole narrower than the gutter is already clear of the first chip.
+        assert_eq!(hole.strip_lead_in(379., 60.), 0.);
+        // No hole at all changes nothing.
+        assert_eq!(Cutout::default().strip_lead_in(379., 16.), 0.);
+        assert_eq!(Cutout::default().top_inset(0.), 0.);
+        // A full-width notch reports no rect; its safe insets describe it.
+        let notch = Cutout {
+            hole_left: 0.,
+            hole_right: 92.,
+            ..hole
+        };
+        assert_eq!(notch.strip_lead_in(379., 16.), 76.);
     }
 
     /// @req REQ-PLT-02 FireNow marshals to kind 0 with channel; no channel
@@ -1002,7 +1083,7 @@ mod jni_bridge {
     use std::sync::OnceLock;
 
     use jni::errors::Error as JniError;
-    use jni::objects::{Global, JClass, JObject, JString, JValue, JValueOwned};
+    use jni::objects::{Global, JClass, JIntArray, JObject, JString, JValue, JValueOwned};
     use jni::signature::MethodSignature;
     use jni::strings::JNIString;
     use jni::{Env, EnvUnowned, JavaVM};
@@ -1132,26 +1213,40 @@ mod jni_bridge {
         super::is_dark_from_ui_mode(ui_mode.unwrap_or(0))
     }
 
-    /// The Activity's live display-cutout bottom edge in logical px
-    /// (REQ-UI-15). Reads the value cached from `WindowInsets` by
-    /// `SnackPilotActivity.installInsetsListener`.
-    pub fn window_cutout_bottom() -> Option<f32> {
-        let px = attach(|env| {
-            let value = call_static(env, "cutoutBottomPx", jni::jni_sig!("()I"), &[])?;
-            match value {
-                JValueOwned::Int(px) => Ok(px),
-                _ => Ok(0),
-            }
+    /// The Activity's live display cutout in logical px (REQ-UI-15), or
+    /// `None` when the window reports no hole. Reads the box cached from
+    /// `WindowInsets` by `SnackPilotActivity.installInsetsListener`. The box is
+    /// marshalled as six physical-pixel ints rather than an object: the Kotlin
+    /// side holds no GPU or model types, only plain numbers.
+    pub fn window_cutout() -> Option<super::Cutout> {
+        let box_px = attach(|env| {
+            let value = call_static(env, "cutoutBoxPx", jni::jni_sig!("()[I"), &[])?;
+            let arr = match value {
+                JValueOwned::Object(obj) if !obj.is_null() => obj,
+                _ => return Ok(None),
+            };
+            let arr = env.cast_local::<JIntArray>(arr)?;
+            let mut out = [0i32; 6];
+            arr.get_region(env, 0, &mut out)?;
+            Ok(Some(out))
         })
-        .ok()?;
-        if px <= 0 {
+        .ok()??;
+        if box_px[1] <= 0 && box_px[5] <= 0 {
             return None;
         }
         let scale = gpui_mobile::android::jni::platform()
             .and_then(|platform| platform.primary_window())
             .map(|window| window.scale_factor())
             .unwrap_or(1.);
-        Some(px as f32 / scale.max(f32::EPSILON))
+        let to_logical = |px: i32| px as f32 / scale.max(f32::EPSILON);
+        Some(super::Cutout {
+            safe_left: to_logical(box_px[0]),
+            safe_top: to_logical(box_px[1]),
+            safe_right: to_logical(box_px[2]),
+            hole_left: to_logical(box_px[3]),
+            hole_right: to_logical(box_px[4]),
+            hole_bottom: to_logical(box_px[5]),
+        })
     }
 
     /// The Activity's live bottom system-bar inset in logical px (REQ-UI-15).
@@ -1900,8 +1995,8 @@ mod jni_bridge {
 
 #[cfg(target_os = "android")]
 pub use jni_bridge::{
-    install_debug_platform, install_debug_session, is_dark, window_bottom_inset,
-    window_cutout_bottom, JniBridge,
+    install_debug_platform, install_debug_session, is_dark, window_bottom_inset, window_cutout,
+    JniBridge,
 };
 
 /// Process-wide request registry the JNI resolvers resolve into; shared by
