@@ -95,10 +95,10 @@ fn keyboard_action(up: bool, focused: bool) -> Option<bool> {
     (focused != up).then_some(focused)
 }
 
-/// The field the Android text router lands characters in. `sync_keyboard`
-/// swaps it whenever focus moves; the router reads it on each chunk. A
-/// thread-local rather than shell state because the router is a process-wide
-/// callback with no handle back into the view (REQ-SCR-05/06).
+// The field the Android text router lands characters in. `sync_keyboard` swaps
+// it whenever focus moves; the router reads it on each chunk. A thread-local
+// rather than shell state because the router is a process-wide callback with no
+// handle back into the view (REQ-SCR-05/06).
 #[cfg(target_os = "android")]
 thread_local! {
     static TEXT_INPUT_FIELD: std::cell::RefCell<Option<Entity<InputState>>> =

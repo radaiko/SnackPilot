@@ -478,7 +478,7 @@ fn install_text_input_router() {
 /// shell already runs for model notifications, so a typed character lands
 /// within a frame or two of the key event.
 #[cfg(target_os = "android")]
-fn start_text_input_drain(shell: Entity<app::AppShell>, cx: &mut App) {
+fn start_text_input_drain(shell: gpui::Entity<app::AppShell>, cx: &mut App) {
     let shell = shell.downgrade();
     cx.spawn(async move |cx: &mut AsyncApp| loop {
         cx.background_executor()
