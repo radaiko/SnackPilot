@@ -125,6 +125,22 @@ object PlatformBridge {
     @JvmStatic
     fun bottomInsetPx(): Int = bottomInsetPxValue
 
+    /** The live display cutout in physical px as
+     *  `{safeLeft, safeTop, safeRight, holeLeft, holeRight, holeBottom}`, or
+     *  `null` when the window has none, cached from the Activity's live
+     *  WindowInsets. The shell reserves the top band and insets the sliding
+     *  day strip past the hole's own edges (REQ-UI-15). */
+    @Volatile
+    private var cutoutBoxPxValue: IntArray? = null
+
+    @JvmStatic
+    fun setCutoutBoxPx(px: IntArray?) {
+        cutoutBoxPxValue = px
+    }
+
+    @JvmStatic
+    fun cutoutBoxPx(): IntArray? = cutoutBoxPxValue
+
     // ---- credentials (REQ-PLT-01) ----
 
     @JvmStatic

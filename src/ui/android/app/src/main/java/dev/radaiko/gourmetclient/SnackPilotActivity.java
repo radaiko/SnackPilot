@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.view.WindowInsets;
 
 import dev.radaiko.snackpilot.PlatformBridge;
@@ -58,9 +59,17 @@ public class SnackPilotActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         PlatformBridge.INSTANCE.setActivity(this);
+        // The cutout must stay inside the window, or the system letterboxes the
+        // app below it and `getDisplayCutout()` reports null — the insets
+        // listener then caches no hole at all (REQ-UI-15). The framework theme
+        // this app uses predates cutouts and sets no mode, so state it here.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
         // Installed before NativeActivity's super.onCreate starts the native
         // app, so the first WindowInsets dispatch is cached before any frame.
-        installBottomInsetListener();
+        installInsetsListener();
         if (!sNativeLibLoaded) {
             try {
                 // Query the real activity, not getComponentName(): launched from
@@ -103,11 +112,13 @@ public class SnackPilotActivity extends NativeActivity {
     /**
      * The window's content rect can report no bottom inset when the system uses
      * gesture navigation (the bar is transparent), which left the tab bar over
-     * the gesture indicator. Cache the live system-bar bottom inset for the
-     * shell instead (SPI-2); a three-button bar reports the same value here.
+     * the gesture indicator. Cache the live system-bar bottom inset and the
+     * top-edge display cutout for the shell instead (SPI-2); a three-button
+     * bar reports the same value here.
      */
-    private void installBottomInsetListener() {
-        getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
+    private void installInsetsListener() {
+        View decor = getWindow().getDecorView();
+        decor.setOnApplyWindowInsetsListener((view, insets) -> {
             int bottom;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 bottom = insets.getInsets(WindowInsets.Type.systemBars()).bottom;
@@ -115,9 +126,67 @@ public class SnackPilotActivity extends NativeActivity {
                 bottom = insets.getStableInsetBottom();
             }
             PlatformBridge.setBottomInsetPx(bottom);
+            // Null when the window carries no hole; a zero-width view only
+            // matters for a cutout that reports no rect, and the layout
+            // listener re-dispatches once the decor has its real size.
+            PlatformBridge.setCutoutBoxPx(cutoutBoxPx(insets, view.getWidth()));
             return insets;
         });
-        getWindow().getDecorView().requestApplyInsets();
+        // The first dispatch arrives before layout, with a zero-width view, so
+        // the box is cached again once the decor has its real size.
+        decor.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (view.getWidth() != or - ol || view.getHeight() != ob - ot) {
+                view.requestApplyInsets();
+            }
+        });
+        decor.requestApplyInsets();
+    }
+
+    /**
+     * The live display cutout in physical px as
+     * `{safeLeft, safeTop, safeRight, holeLeft, holeRight, holeBottom}`, or
+     * `null` when the window has no hole (REQ-UI-15).
+     *
+     * The shell reserves the top edge as a band, and the day strip — a
+     * horizontal row that slides — also needs the hole's own left and right
+     * edges: under a top-left punch hole a vertical band alone still lets the
+     * first days slide beneath it. The top-edge hole is a bounding rect whose
+     * `top` is 0; its bottom is the reserved depth. A bottom-edge cutout is
+     * ignored: the app is portrait-locked and its gesture bar already reserves
+     * the bottom.
+     *
+     * `windowWidthPx` is the view's own width, so a cutout that arrives with
+     * no rect can still be described as the band that leaves `safeLeft` and
+     * `safeRight` clear.
+     */
+    private static int[] cutoutBoxPx(WindowInsets insets, int windowWidthPx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return null;
+        }
+        android.view.DisplayCutout cutout = insets.getDisplayCutout();
+        if (cutout == null) {
+            return null;
+        }
+        int safeLeft = cutout.getSafeInsetLeft();
+        int safeRight = cutout.getSafeInsetRight();
+        int safeTop = cutout.getSafeInsetTop();
+        int holeLeft = 0;
+        int holeRight = 0;
+        int holeBottom = 0;
+        for (android.graphics.Rect rect : cutout.getBoundingRects()) {
+            if (rect.top <= 1) {
+                holeLeft = holeLeft == 0 ? rect.left : Math.min(holeLeft, rect.left);
+                holeRight = Math.max(holeRight, rect.right);
+                holeBottom = Math.max(holeBottom, rect.bottom);
+            }
+        }
+        // A top cutout with no rect reports its extent only through the safe
+        // insets: everything outside them is the hole's band.
+        if (holeLeft == 0 && holeRight == 0) {
+            holeLeft = safeLeft;
+            holeRight = Math.max(safeLeft, windowWidthPx - safeRight);
+        }
+        return new int[] { safeLeft, safeTop, safeRight, holeLeft, holeRight, holeBottom };
     }
 
     @Override

@@ -325,6 +325,9 @@ pub fn mobile_day_strip(
     selected: Option<&str>,
     today: &str,
     offset: f32,
+    // Left inset the strip starts at, past a top-left punch hole (REQ-UI-15);
+    // the normal gutter on every other configuration.
+    lead_in: f32,
     hover: bool,
     theme: &AppTheme,
     on_select: DaySelectHandler,
@@ -418,6 +421,10 @@ pub fn mobile_day_strip(
         .overflow_hidden()
         .border_b_1()
         .border_color(theme.border)
+        // A top-left punch hole is inset off the row rather than undone inside
+        // it, so the strip's own layout and its snap positions are unchanged:
+        // the row is simply drawn narrower, starting past the hole (REQ-UI-15).
+        .pl(px(lead_in))
         .on_scroll_wheel(move |e, w, cx| scrolled(e, w, cx))
         .on_mouse_up(MouseButton::Left, move |e, w, cx| up(e, w, cx))
         .child(div().w_full().ml(px(-offset)).child(strip))

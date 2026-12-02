@@ -56,6 +56,9 @@ pub fn menus_tab(
     page: Carousel,
     strip_offset: f32,
     page_width: f32,
+    // How far the day strip starts in from the column's left edge so its
+    // chips never rest under a top-left punch hole (REQ-UI-15).
+    strip_lead_in: f32,
     scroll: &ScrollHandle,
     cx: &mut Context<AppShell>,
 ) -> AnyElement {
@@ -82,12 +85,15 @@ pub fn menus_tab(
                 selected.as_deref(),
                 &today_key(),
                 strip_offset,
+                strip_lead_in,
                 state.host_kind == HostKind::Desktop,
                 theme,
                 day_select_handler(cx),
                 strip_handlers(
                     dates.len(),
-                    page_width,
+                    // The hole's inset narrows the row, so the gesture and the
+                    // snap reason about the width the strip is actually drawn at.
+                    (page_width - strip_lead_in).max(1.),
                     state.host_kind == HostKind::Desktop,
                     cx.reduce_motion(),
                     theme,
