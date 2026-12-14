@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use snackpilot_core::domain::MenuItem;
+use snackpilot_core::domain::OrdersSplit;
 use snackpilot_model::{AppModel, FakePlatform};
 
 uniffi::setup_scaffolding!();
@@ -31,6 +32,31 @@ impl BridgeError {
             reason: message.into(),
         }
     }
+}
+
+/// One Bestellungen card (`04-ui-ux.md` §4.6), flattened from the core's record.
+#[derive(Debug, Serialize)]
+pub struct OrderEntry {
+    pub position_id: String,
+    /// The category title, e.g. `MENÜ I` — kept as data, never rendered as a native title.
+    pub title: String,
+    pub subtitle: String,
+    pub approved: bool,
+    pub date_epoch_ms: i64,
+}
+
+/// The Bestellungen tab (`04-ui-ux.md` §3.2).
+#[derive(Debug, Serialize)]
+pub struct OrdersView {
+    pub authenticated: bool,
+    pub loading: bool,
+    pub error: Option<String>,
+    pub upcoming: Vec<OrderEntry>,
+    pub past: Vec<OrderEntry>,
+    /// The confirm banner's text, built by the model so the plural rule is not re-derived.
+    pub unconfirmed_banner: Option<String>,
+    /// The order a cancellation is running for; while set, every other cancel is hidden.
+    pub cancelling: Option<String>,
 }
 
 /// Process-wide bridge handle.
@@ -110,6 +136,23 @@ pub fn bridge_select_day(day: String) -> Result<(), BridgeError> {
 #[uniffi::export]
 pub fn bridge_toggle(menu_id: String, day: String) -> Result<(), BridgeError> {
     global()?.toggle(menu_id, day)
+}
+
+#[uniffi::export]
+pub fn bridge_orders_view_json() -> Result<String, BridgeError> {
+    Ok(global()?.orders_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_confirm_orders() -> Result<(), BridgeError> {
+    global()?.model_confirm_orders();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_cancel_order(position_id: String) -> Result<(), BridgeError> {
+    global()?.model_cancel_order(&position_id);
+    Ok(())
 }
 
 #[uniffi::export]
@@ -196,6 +239,40 @@ impl Bridge {
             error_text: state.error_text.as_ref().map(|e| e.message.clone()),
         };
         serde_json::to_string(&view).expect("login view is serialisable")
+    }
+
+    pub fn orders_view_json(&self) -> String {
+        let state = self.model.state();
+        let empty = OrdersSplit {
+            upcoming: Vec::new(),
+            past: Vec::new(),
+        };
+        let split = state.orders_split.clone().unwrap_or(empty);
+        let entry = |o: &snackpilot_core::domain::OrderedMenu| OrderEntry {
+            position_id: o.position_id.clone(),
+            title: o.title.clone(),
+            subtitle: o.subtitle.clone(),
+            approved: o.approved,
+            date_epoch_ms: o.date_epoch_ms,
+        };
+        let view = OrdersView {
+            authenticated: state.gourmet_authenticated,
+            loading: state.orders_loading,
+            error: state.orders_error.as_ref().map(|e| e.message.clone()),
+            upcoming: split.upcoming.iter().map(entry).collect(),
+            past: split.past.iter().map(entry).collect(),
+            unconfirmed_banner: self.model.unconfirmed_banner_text(),
+            cancelling: state.cancelling_id.clone(),
+        };
+        serde_json::to_string(&view).expect("orders view is serialisable")
+    }
+
+    pub fn model_confirm_orders(&self) {
+        self.model.confirm_orders();
+    }
+
+    pub fn model_cancel_order(&self, position_id: &str) {
+        self.model.cancel_order(position_id);
     }
 
     pub fn logout(&self) {

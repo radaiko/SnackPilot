@@ -31,7 +31,7 @@ archive therefore goes into the app's `OTHER_LDFLAGS`.
 | Screen | State |
 | --- | --- |
 | Kantine login (`04-ui-ux.md` §3.5) | ported; Maestro drives the cold start on iOS — empty-save alert, demo credentials, transition to the plan |
-| Menüs (`03-features/menus.md`) | ported; model-backed, tap toggles, action bar per §6.4 |
+| Menüs (`03-features/menus.md`) | ported; model-backed, tap toggles, floating FAB per §3.1/§6.4 |
 | Automaten login (§3.6) | not ported |
 | Settings, Bestellungen, Abrechnung, notifications, appearance, updates | not ported |
 

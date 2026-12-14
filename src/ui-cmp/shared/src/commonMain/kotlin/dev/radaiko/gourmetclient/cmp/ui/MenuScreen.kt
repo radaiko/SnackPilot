@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +50,7 @@ fun MenuScreen(
     val dishes = day?.let { view.dishesFor(it) } ?: emptyList()
 
     Surface(modifier = modifier.testTag("menu-screen").fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp),
@@ -99,7 +101,8 @@ fun MenuScreen(
                 ) { CircularProgressIndicator() }
 
                 dishes.isEmpty() -> Text(
-                    text = "Kein Menü für diesen Tag.",
+                    // §3.1's empty state, verbatim.
+                    text = "Keine Menüs verfügbar",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(16.dp).testTag("menu-empty"),
                 )
@@ -115,15 +118,30 @@ fun MenuScreen(
                 }
             }
 
-            // v1 parity (03-features/menus.md §6.4): the action bar exists only while something is
-            // pending and no submission is running. The label is the model's `fab_label`, so the
-            // counting rule lives in one place — Rust — not in the shell.
-            if (view.pendingCount > 0 && view.orderProgress == null) {
-                OrderBar(
-                    label = view.fabLabel,
-                    onSubmit = onSubmit,
+        }
+
+        // §3.1 item 4: a floating pill, right 24, clearing the tab bar (80 iOS / 24 Android).
+        // It exists only while something is pending and nothing is being submitted, and its label
+        // is the model's `fab_label`, so the counting rule lives in Rust, not in the shell.
+        if (view.pendingCount > 0 && view.orderProgress == null) {
+            Button(
+                onClick = onSubmit,
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 24.dp, bottom = fabBottomInset())
+                    .testTag("order-submit"),
+            ) {
+                Text(
+                    text = view.fabLabel,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("fab-label"),
                 )
             }
+        }
         }
     }
 }
@@ -207,21 +225,3 @@ private fun DishCard(dish: MenuDish, onToggle: () -> Unit) {
     }
 }
 
-@Composable
-private fun OrderBar(
-    label: String,
-    onSubmit: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(
-            onClick = onSubmit,
-            modifier = Modifier.testTag("order-submit"),
-        ) {
-            Text(label, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("fab-label"))
-        }
-    }
-}

@@ -1,0 +1,7 @@
+package dev.radaiko.gourmetclient.cmp.ui
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** The desktop window is a development shell; it has no tab bar to clear. */
+actual fun fabBottomInset(): Dp = 24.dp
