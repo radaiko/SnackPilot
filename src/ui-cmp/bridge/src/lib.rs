@@ -1,0 +1,209 @@
+//! The Compose port's seam to the Rust model layer.
+//!
+//! `snackpilot-model` owns the app's view model — session flows, store orchestration, the
+//! v1-parity rules and their 167 tests. The shipping gpui app talks to it directly; the port
+//! talks to it here, over UniFFI, and reads view state as JSON.
+//!
+//! JSON rather than typed UniFFI records because the iOS shell reaches this crate over the raw
+//! C ABI, where the JVM-oriented Kotlin bindings do not apply: one protocol, one parser, and the
+//! same bytes on both platforms. Serialization stays in Rust.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde::Serialize;
+use snackpilot_core::domain::MenuItem;
+use snackpilot_model::{AppModel, FakePlatform};
+
+uniffi::setup_scaffolding!();
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum BridgeError {
+    /// Named `reason`, not `message`: UniFFI's Kotlin generator would otherwise emit a field
+    /// that collides with `Throwable.message`.
+    #[error("{reason}")]
+    Message { reason: String },
+}
+
+impl BridgeError {
+    fn new(message: impl Into<String>) -> Self {
+        Self::Message {
+            reason: message.into(),
+        }
+    }
+}
+
+/// What the menus screen renders, plus the flags that decide what it may do.
+#[derive(Debug, Serialize)]
+struct MenusView {
+    /// `None` before the first fetch: an empty list would look like "no menu today".
+    items: Vec<ItemView>,
+    available_dates: Vec<String>,
+    selected_day: Option<String>,
+    demo_mode: bool,
+    busy: bool,
+    error: Option<String>,
+    /// True when the selected day is past its ordering cutoff — the core decides, not the shell.
+    cutoff_selected: bool,
+    /// Progress label of an in-flight submit/cancel, if any.
+    order_progress: Option<String>,
+    /// Number of dishes pending right now; the shell shows it, it does not count.
+    pending_count: usize,
+    /// True once a snapshot exists, so an empty menu can be told from "nothing loaded".
+    loaded: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct ItemView {
+    id: String,
+    day: String,
+    title: String,
+    subtitle: String,
+    allergens: Vec<String>,
+    available: bool,
+    ordered: bool,
+    category: String,
+    category_label: String,
+    price: String,
+    /// Whether this dish is pending right now. The core stores pending as `id|day` keys; that
+    /// encoding is the core's business, so it is resolved here and never leaks into a shell.
+    pending: bool,
+}
+
+/// The app model plus the JSON protocol. The platform is the model's fake until the port brings
+/// the real credential store, notifications and location glue across; everything that decides
+/// *what* is shown is already the real model.
+#[derive(uniffi::Object)]
+pub struct Bridge {
+    model: AppModel,
+}
+
+#[uniffi::export]
+impl Bridge {
+    #[uniffi::constructor]
+    pub fn new(storage_dir: String) -> Result<Arc<Self>, BridgeError> {
+        let model = AppModel::new(
+            PathBuf::from(storage_dir),
+            Arc::new(FakePlatform::default()),
+        )
+        .map_err(|e| BridgeError::new(e.to_string()))?;
+        Ok(Arc::new(Self { model }))
+    }
+
+    /// Log a user in. Magic demo credentials switch the core to demo mode, which is how the
+    /// port gets real menu data without an account (demo-mode §1).
+    pub fn login(&self, username: String, password: String) -> Result<(), BridgeError> {
+        self.model
+            .login(&username, &password)
+            .map_err(|e| BridgeError::new(e.to_string()))
+    }
+
+    /// Fetch menus again; no-op while a fetch is already running.
+    pub fn refresh_menus(&self) {
+        self.model.refresh_menus();
+    }
+
+    pub fn menus_json(&self) -> String {
+        let state = self.model.state();
+        let selected = state.selected_day.clone();
+        let cutoff = selected
+            .as_deref()
+            .map(|day| self.model.is_cutoff(day))
+            .unwrap_or(false);
+
+        let snapshot = state.menu_snapshot.clone();
+        let pending_keys: Vec<String> = snapshot
+            .as_ref()
+            .map(|s| s.pending_orders.clone())
+            .unwrap_or_default();
+        let heading = |category| snackpilot_model::category_heading(category);
+        let items: Vec<ItemView> = snapshot
+            .as_ref()
+            .map(|s| {
+                s.items
+                    .iter()
+                    .map(|item| ItemView {
+                        id: item.id.clone(),
+                        day: item.day.clone(),
+                        title: item.title.clone(),
+                        subtitle: item.subtitle.clone(),
+                        allergens: item.allergens.clone(),
+                        available: item.available,
+                        ordered: item.ordered,
+                        category: format!("{:?}", item.category),
+                        category_label: heading(item.category)
+                            .map(str::to_string)
+                            .unwrap_or_else(|| item.category.display().to_string()),
+                        price: item.price.clone(),
+                        pending: pending_keys.iter().any(|key| {
+                            key == &format!("{}|{}", item.id, item.day) || key == &item.id
+                        }),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let view = MenusView {
+            pending_count: items.iter().filter(|i| i.pending).count(),
+            loaded: snapshot.is_some(),
+            items,
+            available_dates: snapshot
+                .as_ref()
+                .map(|s| s.available_dates.clone())
+                .unwrap_or_default(),
+            selected_day: selected,
+            demo_mode: state.demo_mode,
+            busy: state.busy,
+            error: state.error_text.map(|e| e.message),
+            cutoff_selected: cutoff,
+            order_progress: state.order_progress,
+        };
+        serde_json::to_string(&view)
+            .unwrap_or_else(|e| serde_json::json!({ "error": e.to_string() }).to_string())
+    }
+
+    pub fn select_day(&self, day: String) {
+        self.model.select_day(&day);
+    }
+
+    /// Toggle one dish's pending state. The model is the authority on what a toggle means
+    /// (order, or cancel of an already-ordered category), so the shell only names the dish.
+    pub fn toggle(&self, menu_id: String, day: String) -> Result<(), BridgeError> {
+        let item = self.find_item(&menu_id, &day)?;
+        self.model.toggle(&item);
+        Ok(())
+    }
+
+    pub fn submit(&self) -> Result<(), BridgeError> {
+        self.model.submit_orders();
+        Ok(())
+    }
+
+    /// Ids of the dishes that are pending right now, for a shell that wants them without the
+    /// full snapshot.
+    pub fn pending_ids_json(&self) -> String {
+        let state = self.model.state();
+        let ids = state
+            .menu_snapshot
+            .map(|s| s.pending_orders)
+            .unwrap_or_default();
+        serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_string())
+    }
+}
+
+impl Bridge {
+    fn find_item(&self, menu_id: &str, day: &str) -> Result<MenuItem, BridgeError> {
+        let state = self.model.state();
+        state
+            .menu_snapshot
+            .as_ref()
+            .and_then(|snapshot| {
+                snapshot
+                    .items
+                    .iter()
+                    .find(|item| item.id == menu_id && item.day == day)
+            })
+            .cloned()
+            .ok_or_else(|| BridgeError::new(format!("unbekanntes Gericht: {menu_id} @ {day}")))
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="WeekdayTest[desktop]" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T11:42:59.087Z" hostname="562e95673bd3" time="0.001">
+  <properties/>
+  <testcase name="day_of_month_drops_the_leading_zero[desktop]" classname="dev.radaiko.gourmetclient.cmp.ui.WeekdayTest" time="0.0"/>
+  <testcase name="handles_month_and_year_boundaries[desktop]" classname="dev.radaiko.gourmetclient.cmp.ui.WeekdayTest" time="0.0"/>
+  <testcase name="labels_iso_dates_with_german_short_weekdays[desktop]" classname="dev.radaiko.gourmetclient.cmp.ui.WeekdayTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

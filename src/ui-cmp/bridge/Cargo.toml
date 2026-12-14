@@ -1,0 +1,30 @@
+[package]
+name = "snackpilot-cmp-bridge"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Its own workspace root: this crate sits outside `src/ui/Cargo.toml` so the shipping
+# gpui app's manifest and lockfile stay untouched.
+[workspace]
+
+[lib]
+# cdylib for the JVM/Android bindings, staticlib for the Kotlin/Native framework.
+# rlib keeps the crate testable from `tests/`; cdylib/staticlib are what the shells link.
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+snackpilot-core = { path = "../../core" }
+snackpilot-model = { path = "../../ui/model" }
+uniffi = { version = "0.28", features = ["cli"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "rt-multi-thread", "macros", "time"] }
+thiserror = "1"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dev-dependencies]
+tempfile = "3"

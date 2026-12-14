@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="MenuScreenGoldenTest[desktop]" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T11:42:57.415Z" hostname="562e95673bd3" time="1.67">
+  <properties/>
+  <testcase name="tapping_a_dish_reports_the_dish_and_day[desktop]" classname="dev.radaiko.gourmetclient.cmp.ui.MenuScreenGoldenTest" time="1.392"/>
+  <testcase name="nothing_is_pending_so_ordering_stays_impossible[desktop]" classname="dev.radaiko.gourmetclient.cmp.ui.MenuScreenGoldenTest" time="0.074"/>
+  <testcase name="renders_a_real_demo_menu[desktop]" classname="dev.radaiko.gourmetclient.cmp.ui.MenuScreenGoldenTest" time="0.201"/>
+  <system-out><![CDATA[GOLDEN /workspace/SnackPilot/src/ui-cmp/shared/build/goldens/menus-golden.png 44797 bytes
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

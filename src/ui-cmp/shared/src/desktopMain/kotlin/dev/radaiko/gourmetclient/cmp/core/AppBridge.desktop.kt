@@ -1,0 +1,27 @@
+package dev.radaiko.gourmetclient.cmp.core
+
+import dev.radaiko.gourmetclient.cmp.model.MenusView
+import uniffi.snackpilot_cmp_bridge.Bridge
+
+/**
+ * JVM/Android implementation: UniFFI's Kotlin bindings reach the Rust bridge through JNA.
+ * Android uses this same class — Android is a JVM — so the binding can be proven with a plain
+ * JVM test before it is ever installed on a device.
+ */
+actual fun createBridge(storageDir: String): AppBridge = JnaBridge(Bridge(storageDir))
+
+internal class JnaBridge(private val bridge: Bridge) : AppBridge {
+    override fun login(username: String, password: String) = bridge.login(username, password)
+
+    override fun refreshMenus() = bridge.refreshMenus()
+
+    override fun menusView(): MenusView = bridgeJson.decodeFromString(bridge.menusJson())
+
+    override fun selectDay(day: String) = bridge.selectDay(day)
+
+    override fun toggle(menuId: String, day: String) = bridge.toggle(menuId, day)
+
+    override fun submit() = bridge.submit()
+
+    override fun close() = bridge.close()
+}

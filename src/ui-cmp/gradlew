@@ -1,0 +1,22 @@
+#!/bin/sh
+# Gradle launcher for hosts that have a distribution but nothing named `gradle` on PATH
+# (the Android build VM). A real wrapper is generated for release builds; this keeps the
+# spike-and-build loop working on a machine whose cache already holds the distribution.
+set -eu
+
+VERSION="9.9.4"
+CACHE="${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper/dists"
+
+GRADLE_BIN=""
+for candidate in "$CACHE"/gradle-"$VERSION"-bin/*/gradle-"$VERSION"/bin/gradle \
+                 "$CACHE"/gradle-*/gradle-*/bin/gradle; do
+    if [ -x "$candidate" ]; then GRADLE_BIN="$candidate"; break; fi
+done
+[ -n "$GRADLE_BIN" ] || GRADLE_BIN="$(command -v gradle || true)"
+if [ -z "$GRADLE_BIN" ]; then
+    echo "gradlew: no Gradle found; install one or run 'gradle wrapper'" >&2
+    exit 1
+fi
+
+echo "gradlew: using $GRADLE_BIN" >&2
+exec "$GRADLE_BIN" "$@"

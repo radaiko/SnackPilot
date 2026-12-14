@@ -1,0 +1,29 @@
+# The port's Android gate: a real demo order, end to end, on a device.
+#
+# Demo mode is entered by the host (the login screen is not ported yet), so the flow starts on
+# the menu. It picks a *future* Monday — today is past the 09:00 cutoff, and the core rightly
+# refuses to order for it — then toggles a dish and submits.
+appId: dev.radaiko.gourmetclient.cmp
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Menüplan"
+- assertVisible:
+    id: "demo-badge"
+# Second Monday = next week, still orderable.
+- tapOn:
+    text: "Mo"
+    index: 1
+- assertVisible:
+    id: "day-chip-.*"
+- assertVisible: "MENÜ I"
+- assertVisible: "6,00 €"
+- tapOn:
+    id: "dish-.*"
+    index: 0
+- assertVisible: "Vorgemerkt"
+- assertVisible: "1 Bestellung"
+- tapOn:
+    id: "order-submit"
+- assertVisible: "Keine Auswahl"
+- assertNotVisible: "Vorgemerkt"
