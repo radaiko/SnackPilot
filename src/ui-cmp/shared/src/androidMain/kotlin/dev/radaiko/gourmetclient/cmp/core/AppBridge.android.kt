@@ -1,6 +1,8 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.Alert
 import dev.radaiko.gourmetclient.cmp.model.AppearanceView
+import dev.radaiko.gourmetclient.cmp.model.NotificationsView
 import dev.radaiko.gourmetclient.cmp.model.AutomatenLoginView
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
@@ -34,6 +36,24 @@ internal class JnaBridgeAndroid(private val bridge: Bridge) : AppBridge {
     override fun selectOrdersSegment(past: Boolean) = bridge.setOrdersSegment(past)
 
     override fun confirmOrders() = bridge.confirmOrders()
+
+    override fun notificationsView(): NotificationsView =
+        bridgeJson.decodeFromString(bridge.notificationsViewJson())
+
+    override fun takeAlert(): Alert? {
+        val json: String = bridge.takeAlertJson() ?: return null
+        return if (json == "null") null else bridgeJson.decodeFromString<Alert>(json)
+    }
+
+    override fun setReminderEnabled(enabled: Boolean) = bridge.setReminderEnabled(enabled)
+    override fun setReminderTime(hour: Int, minute: Int) =
+        bridge.setReminderTime(hour.toUByte(), minute.toUByte())
+    override fun setCompanyLocation() = bridge.setCompanyLocation()
+    override fun clearCompanyLocation() = bridge.clearCompanyLocation()
+    override fun activateLog(hours: Int) = bridge.activateLog(hours.toUInt())
+    override fun clearLog() = bridge.clearLog()
+    override fun refreshLog() = bridge.refreshLog()
+    override fun sendLog() = bridge.sendLog()
 
     override fun appearanceView(): AppearanceView =
         bridgeJson.decodeFromString(bridge.appearanceViewJson())

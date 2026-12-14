@@ -20,12 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.radaiko.gourmetclient.cmp.core.AppBridge
 import dev.radaiko.gourmetclient.cmp.model.AppearanceView
 import dev.radaiko.gourmetclient.cmp.model.AutomatenLoginView
+import dev.radaiko.gourmetclient.cmp.model.NotificationsView
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
@@ -54,6 +54,7 @@ fun App(
     var settings: SettingsView by remember { mutableStateOf(bridge.settingsView()) }
     var appearance: AppearanceView by remember { mutableStateOf(bridge.appearanceView()) }
     var automaten: AutomatenLoginView by remember { mutableStateOf(bridge.automatenLoginView()) }
+    var notifications: NotificationsView by remember { mutableStateOf(bridge.notificationsView()) }
     var tab: Tab by remember { mutableStateOf(Tab.Menus) }
     var route: SettingsRoute? by remember { mutableStateOf(null) }
     var notice: String? by remember { mutableStateOf(null) }
@@ -68,6 +69,7 @@ fun App(
         settings = bridge.settingsView()
         automaten = bridge.automatenLoginView()
         appearance = bridge.appearanceView()
+        notifications = bridge.notificationsView()
     }
 
     // Darstellung (`01-screen-map.md` §7): the model owns the preference and the two presets;
@@ -193,11 +195,53 @@ fun App(
                         onBack = { route = null; automatenNotice = null },
                     )
 
-                    // Benachrichtigungen (§3.7) is not ported yet.
-                    SettingsRoute.Notifications -> PushedPlaceholder(
-                        title = open.title,
+                    // §3.8: three sections; the screen presents the model's states and alerts.
+                    SettingsRoute.Notifications -> NotificationsScreen(
+                        view = notifications,
+                        isAndroid = isAndroidPlatform(),
+                        onToggleReminder = { enabled ->
+                            runCatching { bridge.setReminderEnabled(enabled) }
+                                .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onSelectTime = { hour, minute ->
+                            runCatching { bridge.setReminderTime(hour, minute) }
+                                .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onSetLocation = {
+                            runCatching { bridge.setCompanyLocation() }
+                                .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onClearLocation = {
+                            runCatching { bridge.clearCompanyLocation() }
+                                .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onActivateLog = { hours ->
+                            runCatching { bridge.activateLog(hours) }
+                                .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onSendLog = {
+                            runCatching { bridge.sendLog() }
+                                .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onDiscardLog = {
+                            runCatching { bridge.clearLog() }
+                                .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        // §3.8's banner opens the system app settings; the port's bridge has no
+                        // platform service for that yet (FakePlatform), so this is inert.
+                        onOpenAppSettings = {},
+                        onAcknowledgeAlert = {
+                            runCatching { bridge.takeAlert() }
+                            refresh()
+                        },
                         onBack = { route = null },
-                        modifier = modifier,
                     )
                 }
             } else {
@@ -263,7 +307,14 @@ fun App(
                             Tab.Settings -> SettingsScreen(
                                 view = settings,
                                 modifier = modifier,
-                                onOpen = { route = it },
+                                onOpen = {
+                                    route = it
+                                    // §3.8: the log state reloads on every screen focus.
+                                    if (it == SettingsRoute.Notifications) {
+                                        runCatching { bridge.refreshLog() }
+                                        refresh()
+                                    }
+                                },
                             )
                         }
                     }
@@ -287,23 +338,6 @@ fun App(
         if (login.authenticated) {
             bridge.refreshMenus()
             refresh()
-        }
-    }
-}
-
-/** A pushed screen that is not ported yet says so and offers the way back. */
-@Composable
-private fun PushedPlaceholder(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().testTag("pushed-placeholder")) {
-        TextButton(onClick = onBack, modifier = Modifier.testTag("pushed-back")) {
-            Text("‹ Einstellungen")
-        }
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Text(
-                "${title} ist noch nicht portiert",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

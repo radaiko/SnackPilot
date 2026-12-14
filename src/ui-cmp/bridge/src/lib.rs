@@ -102,6 +102,37 @@ pub struct BillingViewJson {
     pub entries: Vec<BillingEntryJson>,
 }
 
+/// One of the twelve reminder-time chips (`04-ui-ux.md` §3.8): 11:00–13:45 in 15-minute steps.
+#[derive(Debug, Clone, Serialize)]
+pub struct ReminderChipJson {
+    pub label: String,
+    pub hour: u8,
+    pub minute: u8,
+    pub selected: bool,
+}
+
+/// A model alert the screen presents once (title and message are the model's exact copy).
+#[derive(Debug, Clone, Serialize)]
+pub struct AlertJson {
+    pub title: String,
+    pub message: String,
+}
+
+/// Benachrichtigungen (`04-ui-ux.md` §3.8, `01-screen-map.md` §8): reminder, location and log.
+#[derive(Debug, Clone, Serialize)]
+pub struct NotificationsViewJson {
+    pub reminder_enabled: bool,
+    /// The selected chip's label ("HH:MM"), or the picker's default before a first enable.
+    pub reminder_time: String,
+    pub times: Vec<ReminderChipJson>,
+    pub location_busy: bool,
+    pub company_location_set: bool,
+    pub log_active: bool,
+    pub log_expired: bool,
+    pub log_status: String,
+    pub alert: Option<AlertJson>,
+}
+
 /// One selectable palette on the Darstellung screen (`01-screen-map.md` §7). The row paints its
 /// own palette, so every colour it needs crosses the bridge.
 #[derive(Debug, Clone, Serialize)]
@@ -291,6 +322,64 @@ pub fn bridge_billing_view_json() -> Result<String, BridgeError> {
 }
 
 #[uniffi::export]
+pub fn bridge_notifications_view_json() -> Result<String, BridgeError> {
+    Ok(global()?.notifications_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_take_alert_json() -> Result<String, BridgeError> {
+    // "null" when there is nothing to present: the ABI stays one String.
+    Ok(global()?.take_alert_json().unwrap_or_else(|| "null".into()))
+}
+
+#[uniffi::export]
+pub fn bridge_set_reminder_enabled(enabled: bool) -> Result<(), BridgeError> {
+    global()?.set_reminder_enabled(enabled);
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_set_reminder_time(hour: u8, minute: u8) -> Result<(), BridgeError> {
+    global()?.set_reminder_time(hour, minute);
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_set_company_location() -> Result<(), BridgeError> {
+    global()?.set_company_location();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_clear_company_location() -> Result<(), BridgeError> {
+    global()?.clear_company_location();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_activate_log(hours: u32) -> Result<(), BridgeError> {
+    global()?.activate_log(hours);
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_clear_log() -> Result<(), BridgeError> {
+    global()?.clear_log();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_refresh_log() -> Result<(), BridgeError> {
+    global()?.refresh_log();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_send_log() -> Result<(), BridgeError> {
+    global()?.send_log()
+}
+
+#[uniffi::export]
 pub fn bridge_appearance_view_json() -> Result<String, BridgeError> {
     Ok(global()?.appearance_view_json())
 }
@@ -427,18 +516,27 @@ struct ItemView {
 #[derive(uniffi::Object)]
 pub struct Bridge {
     model: AppModel,
+    /// The platform shim the port runs on. Held so a host can feed it the device location; on
+    /// the real hosts this is where the native services get wired in.
+    fake: Arc<FakePlatform>,
 }
 
 #[uniffi::export]
 impl Bridge {
     #[uniffi::constructor]
     pub fn new(storage_dir: String) -> Result<Arc<Self>, BridgeError> {
-        let model = AppModel::new(
-            PathBuf::from(storage_dir),
-            Arc::new(FakePlatform::default()),
-        )
-        .map_err(|e| BridgeError::new(e.to_string()))?;
-        Ok(Arc::new(Self { model }))
+        let fake = Arc::new(FakePlatform::default());
+        let model = AppModel::new(PathBuf::from(storage_dir), fake.clone())
+            .map_err(|e| BridgeError::new(e.to_string()))?;
+        Ok(Arc::new(Self { model, fake }))
+    }
+
+    /// The device fix the platform shim reports (§3.8's "Aktuellen Standort setzen").
+    pub fn set_location_fix(&self, latitude: f64, longitude: f64) {
+        self.fake.set_location(Some(snackpilot_model::LocationFix {
+            latitude,
+            longitude,
+        }));
     }
 
     /// Log a user in. Magic demo credentials switch the core to demo mode, which is how the
@@ -583,6 +681,87 @@ impl Bridge {
 
     pub fn automaten_logout(&self) {
         self.model.ventopay_logout();
+    }
+
+    /// Benachrichtigungen (`04-ui-ux.md` §3.8) as JSON. The alert travels with the view and is
+    /// taken with `take_alert`, which is how the screen can present it once and not again.
+    pub fn notifications_view_json(&self) -> String {
+        use snackpilot_model::format_clock;
+        let state = self.model.state();
+        let current = state.reminder_time.unwrap_or(snackpilot_model::ReminderTime {
+            hour: snackpilot_model::REMINDER_PICKER_DEFAULT_HOUR,
+            minute: snackpilot_model::REMINDER_PICKER_DEFAULT_MINUTE,
+        });
+        let mut times = Vec::new();
+        for hour in 11u8..=13 {
+            for minute in [0u8, 15, 30, 45] {
+                times.push(ReminderChipJson {
+                    label: format_clock(hour, minute),
+                    hour,
+                    minute,
+                    selected: hour == current.hour && minute == current.minute,
+                });
+            }
+        }
+        let view = NotificationsViewJson {
+            reminder_enabled: state.daily_reminder_enabled,
+            reminder_time: format_clock(current.hour, current.minute),
+            times,
+            location_busy: state.location_busy,
+            company_location_set: state.company_location.is_some(),
+            log_active: state.log_active,
+            log_expired: state.log_expired,
+            log_status: state.log_status.clone(),
+            alert: state.location_alert.as_ref().map(|a| AlertJson {
+                title: a.title.clone(),
+                message: a.message.clone(),
+            }),
+        };
+        serde_json::to_string(&view).unwrap_or_else(|_| "{}".into())
+    }
+
+    pub fn take_alert_json(&self) -> Option<String> {
+        let alert = self.model.take_location_alert()?;
+        let json = serde_json::to_string(&AlertJson {
+            title: alert.title,
+            message: alert.message,
+        })
+        .ok()?;
+        Some(json)
+    }
+
+    pub fn set_reminder_enabled(&self, enabled: bool) {
+        self.model.set_daily_reminder_enabled(enabled);
+    }
+
+    pub fn set_reminder_time(&self, hour: u8, minute: u8) {
+        self.model.set_daily_reminder_time(hour, minute);
+    }
+
+    pub fn set_company_location(&self) {
+        self.model.set_company_location_from_current_position();
+    }
+
+    pub fn clear_company_location(&self) {
+        self.model.clear_company_location();
+    }
+
+    pub fn activate_log(&self, hours: u32) {
+        self.model.activate_diagnostic_log(hours);
+    }
+
+    pub fn clear_log(&self) {
+        self.model.clear_diagnostic_log();
+    }
+
+    pub fn refresh_log(&self) {
+        self.model.refresh_diagnostic_log();
+    }
+
+    pub fn send_log(&self) -> Result<(), BridgeError> {
+        self.model
+            .send_diagnostic_log()
+            .map_err(|e| BridgeError::new(e.to_string()))
     }
 
     /// The Darstellung screen (`01-screen-map.md` §7) as JSON.

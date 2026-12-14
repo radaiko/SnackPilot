@@ -38,7 +38,7 @@ archive therefore goes into the app's `OTHER_LDFLAGS`.
 | Automaten login (§3.6) | ported on the Kantine form's layout: title, subtitle, fixed session line and success copy are v1's; backed by the Ventopay model methods |
 | Einstellungen (§3.4) | ported; four rows with model-built hints, Darstellung, Datenschutz dialog with v1's exact copy |
 | Darstellung (`01-screen-map.md` §7) | ported from the shipping app, not the RN accent screen: theme row, both preset lists, and the app paints the resolved model palette |
-| Benachrichtigungen (§3.7), updates | not ported |
+| Benachrichtigungen (§3.8) | ported: reminder switch + 12 time chips, location set/remove, log's three states with send/discard, model alerts as dialogs. Android background hint is gated on `isAndroidPlatform()`. Location flow runs on the fake platform's fix (`set_location_fix`), and opening system settings is still inert. Updates is dropped in v2. |
 
 The login form's back affordance returns to Einstellungen when pushed from it, and is inert at the app root.
 

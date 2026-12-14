@@ -6,7 +6,17 @@ import bridgeffi.RustBuffer
 import bridgeffi.RustCallStatus
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_free
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_from_bytes
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_activate_log
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_appearance_view_json
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_clear_company_location
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_clear_log
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_notifications_view_json
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_log
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_send_log
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_company_location
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_reminder_enabled
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_reminder_time
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_alert_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_login
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_login_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_logout
@@ -101,6 +111,71 @@ internal object BridgeFfi {
     fun confirmOrders() = memScoped {
         val status = alloc<RustCallStatus>()
         uniffi_snackpilot_cmp_bridge_fn_func_bridge_confirm_orders(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun notificationsViewJson(): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_notifications_view_json(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun takeAlertJson(): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_alert_json(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun setReminderEnabled(enabled: Boolean) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_reminder_enabled(
+            if (enabled) 1.toByte() else 0.toByte(),
+            status.ptr,
+        )
+        checkStatus(status.ptr)
+    }
+
+    fun setReminderTime(hour: UByte, minute: UByte) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_reminder_time(hour, minute, status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun setCompanyLocation() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_company_location(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun clearCompanyLocation() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_clear_company_location(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun activateLog(hours: UInt) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_activate_log(hours, status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun clearLog() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_clear_log(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun refreshLog() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_log(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun sendLog() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_send_log(status.ptr)
         checkStatus(status.ptr)
     }
 

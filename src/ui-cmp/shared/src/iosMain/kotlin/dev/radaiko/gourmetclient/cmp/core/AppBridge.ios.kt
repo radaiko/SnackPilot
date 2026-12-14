@@ -1,6 +1,8 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.Alert
 import dev.radaiko.gourmetclient.cmp.model.AppearanceView
+import dev.radaiko.gourmetclient.cmp.model.NotificationsView
 import dev.radaiko.gourmetclient.cmp.model.AutomatenLoginView
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
@@ -38,6 +40,22 @@ internal object IosBridge : AppBridge {
     override fun selectOrdersSegment(past: Boolean) = BridgeFfi.setOrdersSegment(past)
 
     override fun confirmOrders() = BridgeFfi.confirmOrders()
+
+    override fun notificationsView(): NotificationsView =
+        bridgeJson.decodeFromString(BridgeFfi.notificationsViewJson())
+
+    override fun takeAlert(): Alert? =
+        BridgeFfi.takeAlertJson().let { if (it == "null") null else bridgeJson.decodeFromString<Alert>(it) }
+
+    override fun setReminderEnabled(enabled: Boolean) = BridgeFfi.setReminderEnabled(enabled)
+    override fun setReminderTime(hour: Int, minute: Int) =
+        BridgeFfi.setReminderTime(hour.toUByte(), minute.toUByte())
+    override fun setCompanyLocation() = BridgeFfi.setCompanyLocation()
+    override fun clearCompanyLocation() = BridgeFfi.clearCompanyLocation()
+    override fun activateLog(hours: Int) = BridgeFfi.activateLog(hours.toUInt())
+    override fun clearLog() = BridgeFfi.clearLog()
+    override fun refreshLog() = BridgeFfi.refreshLog()
+    override fun sendLog() = BridgeFfi.sendLog()
 
     override fun appearanceView(): AppearanceView =
         bridgeJson.decodeFromString(BridgeFfi.appearanceViewJson())

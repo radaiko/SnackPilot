@@ -8,3 +8,5 @@ actual fun fabBottomInset(): Dp = 80.dp
 
 /** See [usesPillTabBar]. */
 actual fun usesPillTabBar(): Boolean = true
+
+actual fun isAndroidPlatform(): Boolean = false

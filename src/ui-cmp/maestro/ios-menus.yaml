@@ -71,5 +71,27 @@ appId: dev.radaiko.gourmetclient.cmp
 - assertVisible: "OK"
 - tapOn: "OK"
 - assertNotVisible: "OK"
+# §3.8: the three sections; the model's alert on a missing fix; activating the log.
+- tapOn: "Benachrichtigungen"
+- assertVisible: "Bestell-Erinnerung"
+- assertVisible: "Standort-Benachrichtigungen"
+- scrollUntilVisible:
+    element:
+      text: "Benachrichtigungs-Log"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      text: "Aktuellen Standort als Firmenstandort setzen"
+    direction: DOWN
+- tapOn: "Aktuellen Standort als Firmenstandort setzen"
+- assertVisible: "Standort konnte nicht ermittelt werden."
+- tapOn: "OK"
+- scrollUntilVisible:
+    element:
+      text: "12 Stunden"
+    direction: DOWN
+- tapOn: "12 Stunden"
+- assertVisible: "Aufzeichnung läuft.*"
+- tapOn: "‹ Einstellungen"
 - tapOn: "Menüs"
 - assertVisible: "Menüplan"

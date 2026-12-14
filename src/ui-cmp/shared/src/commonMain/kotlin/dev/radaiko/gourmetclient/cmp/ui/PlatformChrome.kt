@@ -15,3 +15,6 @@ expect fun fabBottomInset(): Dp
  * Material bar with labels (§2.2).
  */
 expect fun usesPillTabBar(): Boolean
+
+/** Whether the host is Android, where §3.8 adds the background-activity hint. */
+expect fun isAndroidPlatform(): Boolean
