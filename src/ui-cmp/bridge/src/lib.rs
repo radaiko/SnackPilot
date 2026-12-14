@@ -106,6 +106,9 @@ struct MenusView {
     order_progress: Option<String>,
     /// Number of dishes pending right now; the shell shows it, it does not count.
     pending_count: usize,
+    /// The v1 action-button label (`03-features/menus.md` §6.4). Built by the model so the
+    /// counting rule (orders vs cancellations vs both) is not re-derived in Kotlin.
+    fab_label: String,
     /// True once a snapshot exists, so an empty menu can be told from "nothing loaded".
     loaded: bool,
 }
@@ -202,6 +205,7 @@ impl Bridge {
 
         let view = MenusView {
             pending_count: items.iter().filter(|i| i.pending).count(),
+            fab_label: self.model.fab_label(),
             loaded: snapshot.is_some(),
             items,
             available_dates: snapshot

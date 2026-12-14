@@ -22,6 +22,8 @@ data class MenusView(
     @SerialName("cutoff_selected") val cutoffSelected: Boolean = false,
     @SerialName("order_progress") val orderProgress: String? = null,
     @SerialName("pending_count") val pendingCount: Int = 0,
+    /** v1 action-button label, built by the model (`03-features/menus.md` §6.4). */
+    @SerialName("fab_label") val fabLabel: String = "",
     /** False until the first snapshot arrives, so an empty menu is not mistaken for "nothing". */
     val loaded: Boolean = false,
 ) {

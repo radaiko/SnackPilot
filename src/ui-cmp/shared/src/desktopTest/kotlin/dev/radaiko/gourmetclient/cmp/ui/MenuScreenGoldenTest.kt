@@ -3,6 +3,7 @@ package dev.radaiko.gourmetclient.cmp.ui
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -48,7 +49,8 @@ class MenuScreenGoldenTest {
 
         onNodeWithTag("menu-screen").assertExists()
         onNodeWithTag("demo-badge").assertExists()
-        onNodeWithTag("pending-count").assertExists()
+        // v1 parity: no pending dishes, so no action bar at all (§6.4).
+        onNodeWithTag("order-submit").assertDoesNotExist()
         onNodeWithTag("day-chip-${view.availableDates.first()}").assertExists()
         onNodeWithTag("dish-${view.items.first().id}").assertExists()
 
@@ -70,7 +72,19 @@ class MenuScreenGoldenTest {
             MenuScreen(view = view, onSelectDay = {}, onToggleItem = {}, onSubmit = {})
         }
 
-        onNodeWithTag("order-submit").assertIsNotEnabled()
+        onNodeWithTag("order-submit").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_pending_dish_shows_the_models_fab_label() = runComposeUiTest {
+        val base = demoView()
+        val view = base.copy(pendingCount = 1, fabLabel = "Bestellen (1)")
+
+        setContent {
+            MenuScreen(view = view, onSelectDay = {}, onToggleItem = {}, onSubmit = {})
+        }
+
+        onNodeWithTag("fab-label", useUnmergedTree = true).assertTextEquals("Bestellen (1)")
     }
 
     @Test

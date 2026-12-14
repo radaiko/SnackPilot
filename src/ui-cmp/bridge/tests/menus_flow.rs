@@ -88,6 +88,10 @@ fn toggling_a_dish_marks_it_pending_and_submit_clears_it() {
         pending["cutoff_selected"], false,
         "a demo weekday is orderable"
     );
+    assert_eq!(
+        pending["fab_label"], "Bestellen (1)",
+        "the action label counts new orders (03-features/menus.md §6.4)"
+    );
 
     bridge.submit().expect("submit");
     let after = view(&bridge);

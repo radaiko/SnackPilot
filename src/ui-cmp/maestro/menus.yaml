@@ -10,6 +10,9 @@ appId: dev.radaiko.gourmetclient.cmp
 - assertVisible: "Menüplan"
 - assertVisible:
     id: "demo-badge"
+# The action bar does not exist while nothing is pending (03-features/menus.md §6.4).
+- assertNotVisible:
+    id: "order-submit"
 # Second Monday = next week, still orderable.
 - tapOn:
     text: "Mo"
@@ -22,8 +25,10 @@ appId: dev.radaiko.gourmetclient.cmp
     id: "dish-.*"
     index: 0
 - assertVisible: "Vorgemerkt"
-- assertVisible: "1 Bestellung"
+- assertVisible: "Bestellen (1)"
 - tapOn:
     id: "order-submit"
-- assertVisible: "Keine Auswahl"
+# A successful submit clears the pending set, so the bar goes away again.
+- assertNotVisible:
+    id: "order-submit"
 - assertNotVisible: "Vorgemerkt"

@@ -37,8 +37,9 @@ iPhone 17 simulator:
 - the screen shows Menüplan with 7 weekday chips from Mo 14, three Menüs at 6,00 € plus Suppe &
   Salat, allergens, and "Keine Auswahl";
 - the Maestro flow `src/ui-cmp/maestro/ios-menus.yaml` passes: Menüplan visible, 6,00 € visible,
-  empty order bar, tap Wiener Schnitzel, empty bar gone; the dish shows "Vorgemerkt" and the bar
-  reads "1 Bestellung".
+  no action bar while nothing is pending, tap Wiener Schnitzel, then "Vorgemerkt" and
+  "Bestellen (1)" — the v1 rule from `03-features/menus.md` §6.4, with the label built by the
+  model's `fab_label` rather than re-derived in Kotlin.
 
 ### The defect that took the day
 

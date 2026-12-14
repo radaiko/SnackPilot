@@ -115,13 +115,15 @@ fun MenuScreen(
                 }
             }
 
-            OrderBar(
-                pendingCount = view.pendingCount,
-                // The core decides whether ordering is still possible; a past-cutoff day cannot be.
-                enabled = view.pendingCount > 0 && !view.cutoffSelected && !view.busy,
-                progress = view.orderProgress,
-                onSubmit = onSubmit,
-            )
+            // v1 parity (03-features/menus.md §6.4): the action bar exists only while something is
+            // pending and no submission is running. The label is the model's `fab_label`, so the
+            // counting rule lives in one place — Rust — not in the shell.
+            if (view.pendingCount > 0 && view.orderProgress == null) {
+                OrderBar(
+                    label = view.fabLabel,
+                    onSubmit = onSubmit,
+                )
+            }
         }
     }
 }
@@ -207,9 +209,7 @@ private fun DishCard(dish: MenuDish, onToggle: () -> Unit) {
 
 @Composable
 private fun OrderBar(
-    pendingCount: Int,
-    enabled: Boolean,
-    progress: String?,
+    label: String,
     onSubmit: () -> Unit,
 ) {
     Row(
@@ -217,21 +217,11 @@ private fun OrderBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = progress ?: when (pendingCount) {
-                0 -> "Keine Auswahl"
-                1 -> "1 Bestellung"
-                else -> "$pendingCount Bestellungen"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag("pending-count"),
-        )
         TextButton(
             onClick = onSubmit,
-            enabled = enabled,
             modifier = Modifier.testTag("order-submit"),
         ) {
-            Text("Bestellen", fontWeight = FontWeight.SemiBold)
+            Text(label, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("fab-label"))
         }
     }
 }

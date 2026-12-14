@@ -1,7 +1,8 @@
 appId: dev.radaiko.gourmetclient.cmp
 ---
 # The iOS half of the port's menus flow: launch, wait for the demo login to fill the plan, pick a
-# dish, and require the order bar to leave its empty state.
+# dish, and require the action bar to follow the v1 rule (hidden while nothing is pending,
+# labelled from the model's `fab_label`).
 - launchApp:
     clearState: false
 - tapOn:
@@ -13,7 +14,9 @@ appId: dev.radaiko.gourmetclient.cmp
 - assertVisible: "Menüplan"
 - assertVisible:
     text: "6,00 €"
-- assertVisible: "Keine Auswahl"
+- assertNotVisible:
+    text: "Bestellen.*"
 - tapOn:
     text: "Wiener Schnitzel.*"
-- assertNotVisible: "Keine Auswahl"
+- assertVisible: "Vorgemerkt"
+- assertVisible: "Bestellen (1)"
