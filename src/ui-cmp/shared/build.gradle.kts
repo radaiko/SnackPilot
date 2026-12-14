@@ -16,6 +16,20 @@ kotlin {
         target.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            // The Rust bridge is linked into the framework statically; the archive only exists
+            // after tools/devops/cmp-bindings.sh ios has cross-compiled it on macOS.
+            // Kotlin's target name and Rust's triple differ; map explicitly.
+            val rustTriple = when (target.targetName) {
+                "iosSimulatorArm64" -> "aarch64-apple-ios-sim"
+                else -> "aarch64-apple-ios"
+            }
+            val archive = rootProject.file("bridge/target-mac/$rustTriple/debug/libsnackpilot_cmp_bridge.a")
+            if (archive.isFile) {
+                // Name the archive itself: a bare -L/-l pair is silently dropped by some
+                // Kotlin/Native framework links, which leaves the Rust symbols undefined.
+                linkerOpts(archive.absolutePath)
+            }
+            linkerOpts("-framework", "Security", "-framework", "CoreFoundation")
         }
     }
 
@@ -30,11 +44,11 @@ kotlin {
     // The Apple side talks to the Rust core through its generated C header. Those files only
     // exist after tools/devops/cmp-bindings.sh has run on macOS (the core staticlib crosses
     // into the framework at link time), so their absence must not break a Linux checkout.
-    val coreHeader = file("src/nativeInterop/cinterop/snackpilot_coreFFI.h")
-    if (coreHeader.isFile) {
+    val bridgeHeader = file("src/nativeInterop/cinterop/snackpilot_cmp_bridgeFFI.h")
+    if (bridgeHeader.isFile) {
         (appleTargets.filterIsInstance<KotlinNativeTarget>()).forEach { target ->
-            target.compilations.getByName("main").cinterops.create("coreffi") {
-                defFile(project.file("src/nativeInterop/cinterop/core.def"))
+            target.compilations.getByName("main").cinterops.create("bridgeffi") {
+                defFile(project.file("src/nativeInterop/cinterop/bridge.def"))
                 includeDirs(project.file("src/nativeInterop/cinterop"))
             }
         }

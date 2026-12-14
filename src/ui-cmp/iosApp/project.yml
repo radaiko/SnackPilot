@@ -1,0 +1,50 @@
+# xcodegen spec for the port's iOS host. The framework is built by Gradle and linked statically;
+# `bootstrap.sh` points FRAMEWORK_DIR at the linked output before generating.
+name: CmpApp
+options:
+  bundleIdPrefix: dev.radaiko.gourmetclient
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+targets:
+  CmpApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: SnackPilot
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        # Interim bundle id while the port lives beside the shipping app.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.radaiko.gourmetclient.cmp
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework
+        # The Rust bridge is a static archive, linked into the app: linkerOpts on a Kotlin static
+        # framework does not carry it, and the app link is where undefined symbols must resolve.
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - $(SRCROOT)/../bridge/target-mac/aarch64-apple-ios-sim/debug/libsnackpilot_cmp_bridge.a
+          - -framework
+          - Shared
+          - -framework
+          - Security
+          - -framework
+          - CoreFoundation
+          - -framework
+          - SystemConfiguration
+          - -lz
