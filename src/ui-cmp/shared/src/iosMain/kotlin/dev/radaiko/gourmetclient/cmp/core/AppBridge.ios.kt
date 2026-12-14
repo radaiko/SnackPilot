@@ -2,6 +2,7 @@ package dev.radaiko.gourmetclient.cmp.core
 
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
+import dev.radaiko.gourmetclient.cmp.model.OrdersView
 
 /**
  * iOS implementation.
@@ -25,6 +26,16 @@ internal object IosBridge : AppBridge {
     override fun loginView(): LoginView = bridgeJson.decodeFromString(BridgeFfi.loginViewJson())
 
     override fun logout() = BridgeFfi.logout()
+
+    override fun ordersView(): OrdersView = bridgeJson.decodeFromString(BridgeFfi.ordersViewJson())
+
+    override fun refreshOrders() = BridgeFfi.refreshOrders()
+
+    override fun selectOrdersSegment(past: Boolean) = BridgeFfi.setOrdersSegment(past)
+
+    override fun confirmOrders() = BridgeFfi.confirmOrders()
+
+    override fun cancelOrder(positionId: String) = BridgeFfi.cancelOrder(positionId)
 
     override fun selectDay(day: String) = BridgeFfi.selectDay(day)
 

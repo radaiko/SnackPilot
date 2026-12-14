@@ -60,6 +60,10 @@ kotlin {
                 implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.material3)
+                // §2 needs the Ionicons glyphs (restaurant / receipt / wallet / settings) in both
+                // outline and filled variants. Compose's own icon artifact is the closest official
+                // match and pulls no third-party code.
+                implementation(compose.materialIconsExtended)
                 implementation(compose.ui)
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")

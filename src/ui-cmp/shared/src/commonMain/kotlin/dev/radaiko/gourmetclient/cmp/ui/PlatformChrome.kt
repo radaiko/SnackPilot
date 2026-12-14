@@ -9,3 +9,9 @@ import androidx.compose.ui.unit.Dp
  * the standard tab bar is out of the content area already.
  */
 expect fun fabBottomInset(): Dp
+
+/**
+ * iOS floats a glass pill with icons only (`04-ui-ux.md` §2.1); Android shows the standard
+ * Material bar with labels (§2.2).
+ */
+expect fun usesPillTabBar(): Boolean

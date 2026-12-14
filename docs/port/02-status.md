@@ -32,8 +32,10 @@ archive therefore goes into the app's `OTHER_LDFLAGS`.
 | --- | --- |
 | Kantine login (`04-ui-ux.md` §3.5) | ported; Maestro drives the cold start on iOS — empty-save alert, demo credentials, transition to the plan |
 | Menüs (`03-features/menus.md`) | ported; model-backed, tap toggles, floating FAB per §3.1/§6.4 |
+| Tab bar (§2) | ported; iOS glass pill with icons + active dot, Android material bar with labels |
+| Bestellungen (§3.2) | ported; segments with counts, model-built confirm banner, cards, cancel dialog with the cutoff and single-flight guard |
 | Automaten login (§3.6) | not ported |
-| Settings, Bestellungen, Abrechnung, notifications, appearance, updates | not ported |
+| Abrechnung, Settings, notifications, appearance, updates | not ported (placeholders say so) |
 
 The login form's back affordance points at Settings and is inert until that screen exists.
 

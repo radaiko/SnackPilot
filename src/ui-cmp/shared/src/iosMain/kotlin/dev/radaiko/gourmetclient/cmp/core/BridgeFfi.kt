@@ -6,12 +6,17 @@ import bridgeffi.RustBuffer
 import bridgeffi.RustCallStatus
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_free
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_from_bytes
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_cancel_order
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_confirm_orders
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login_view_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_logout
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_menus_json
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_orders_view_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_menus
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_orders
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_orders_segment
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_start
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_toggle
@@ -60,6 +65,40 @@ internal object BridgeFfi {
         val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_login_view_json(status.ptr)
         checkStatus(status.ptr)
         readString(buffer, status.ptr)
+    }
+
+    fun ordersViewJson(): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_orders_view_json(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun refreshOrders() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_orders(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun setOrdersSegment(past: Boolean) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_orders_segment(if (past) 1 else 0, status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun confirmOrders() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_confirm_orders(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun cancelOrder(positionId: String) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_cancel_order(
+            rustBuffer(positionId, status.ptr),
+            status.ptr,
+        )
+        checkStatus(status.ptr)
     }
 
     fun logout() = memScoped {

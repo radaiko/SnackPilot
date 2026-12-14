@@ -32,3 +32,11 @@ appId: dev.radaiko.gourmetclient.cmp
     text: "Wiener Schnitzel.*"
 - assertVisible: "Vorgemerkt"
 - assertVisible: "Bestellen (1)"
+# §2.1: the pill's icons carry their tab titles as accessibility labels.
+- tapOn: "Bestellungen"
+- assertVisible: "Kommende (0)"
+- assertVisible: "Keine kommenden Bestellungen"
+- tapOn: "Vergangene (0)"
+- assertVisible: "Keine vergangenen Bestellungen"
+- tapOn: "Menüs"
+- assertVisible: "Menüplan"

@@ -5,3 +5,6 @@ import androidx.compose.ui.unit.dp
 
 /** iOS: the pill tab bar floats in this band (`04-ui-ux.md` §3.1). */
 actual fun fabBottomInset(): Dp = 80.dp
+
+/** See [usesPillTabBar]. */
+actual fun usesPillTabBar(): Boolean = true

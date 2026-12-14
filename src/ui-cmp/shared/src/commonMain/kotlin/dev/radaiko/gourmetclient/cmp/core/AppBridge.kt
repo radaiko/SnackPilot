@@ -2,6 +2,7 @@ package dev.radaiko.gourmetclient.cmp.core
 
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
+import dev.radaiko.gourmetclient.cmp.model.OrdersView
 import kotlinx.serialization.json.Json
 
 /**
@@ -20,6 +21,14 @@ interface AppBridge {
     fun loginView(): LoginView
     /** Ends the Gourmet session but keeps the stored credentials (v1 parity). */
     fun logout()
+
+    /** The Bestellungen tab (`04-ui-ux.md` §3.2). */
+    fun ordersView(): OrdersView
+    /** Refresh runs on every focus of that tab. */
+    fun refreshOrders()
+    fun selectOrdersSegment(past: Boolean)
+    fun confirmOrders()
+    fun cancelOrder(positionId: String)
     fun selectDay(day: String)
     fun toggle(menuId: String, day: String)
     fun submit()

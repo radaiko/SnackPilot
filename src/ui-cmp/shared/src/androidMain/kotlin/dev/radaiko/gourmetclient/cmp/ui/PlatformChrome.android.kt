@@ -5,3 +5,6 @@ import androidx.compose.ui.unit.dp
 
 /** Android: the tab bar owns its own band, so the FAB only needs the usual margin. */
 actual fun fabBottomInset(): Dp = 24.dp
+
+/** See [usesPillTabBar]. */
+actual fun usesPillTabBar(): Boolean = false

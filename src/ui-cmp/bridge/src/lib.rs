@@ -43,6 +43,10 @@ pub struct OrderEntry {
     pub subtitle: String,
     pub approved: bool,
     pub date_epoch_ms: i64,
+    /// The card's date label, formatted in Rust so the shell never owns a calendar.
+    pub date_label: String,
+    /// The cancellation cutoff has passed for this order's day (same rule as ordering).
+    pub cutoff: bool,
 }
 
 /// The Bestellungen tab (`04-ui-ux.md` §3.2).
@@ -55,6 +59,8 @@ pub struct OrdersView {
     pub past: Vec<OrderEntry>,
     /// The confirm banner's text, built by the model so the plural rule is not re-derived.
     pub unconfirmed_banner: Option<String>,
+    /// The active segment: false = Kommende, true = Vergangene.
+    pub past_selected: bool,
     /// The order a cancellation is running for; while set, every other cancel is hidden.
     pub cancelling: Option<String>,
 }
@@ -145,19 +151,25 @@ pub fn bridge_orders_view_json() -> Result<String, BridgeError> {
 
 #[uniffi::export]
 pub fn bridge_refresh_orders() -> Result<(), BridgeError> {
-    global()?.model_refresh_orders();
+    global()?.refresh_orders();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_set_orders_segment(past: bool) -> Result<(), BridgeError> {
+    global()?.set_orders_segment(past);
     Ok(())
 }
 
 #[uniffi::export]
 pub fn bridge_confirm_orders() -> Result<(), BridgeError> {
-    global()?.model_confirm_orders();
+    global()?.confirm_orders();
     Ok(())
 }
 
 #[uniffi::export]
 pub fn bridge_cancel_order(position_id: String) -> Result<(), BridgeError> {
-    global()?.model_cancel_order(&position_id);
+    global()?.cancel_order(&position_id);
     Ok(())
 }
 
@@ -260,6 +272,10 @@ impl Bridge {
             subtitle: o.subtitle.clone(),
             approved: o.approved,
             date_epoch_ms: o.date_epoch_ms,
+            date_label: snackpilot_model::format_day_short(
+                &snackpilot_model::day_key_from_epoch_ms(o.date_epoch_ms),
+            ),
+            cutoff: self.model.is_cancellation_cutoff(o),
         };
         let view = OrdersView {
             authenticated: state.gourmet_authenticated,
@@ -268,20 +284,25 @@ impl Bridge {
             upcoming: split.upcoming.iter().map(entry).collect(),
             past: split.past.iter().map(entry).collect(),
             unconfirmed_banner: self.model.unconfirmed_banner_text(),
+            past_selected: state.orders_past,
             cancelling: state.cancelling_id.clone(),
         };
         serde_json::to_string(&view).expect("orders view is serialisable")
     }
 
-    pub fn model_refresh_orders(&self) {
+    pub fn refresh_orders(&self) {
         self.model.refresh_orders();
     }
 
-    pub fn model_confirm_orders(&self) {
+    pub fn set_orders_segment(&self, past: bool) {
+        self.model.set_orders_segment(past);
+    }
+
+    pub fn confirm_orders(&self) {
         self.model.confirm_orders();
     }
 
-    pub fn model_cancel_order(&self, position_id: &str) {
+    pub fn cancel_order(&self, position_id: &str) {
         self.model.cancel_order(position_id);
     }
 

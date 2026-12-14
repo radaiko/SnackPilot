@@ -2,6 +2,7 @@ package dev.radaiko.gourmetclient.cmp.core
 
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
+import dev.radaiko.gourmetclient.cmp.model.OrdersView
 import uniffi.snackpilot_cmp_bridge.Bridge
 
 /**
@@ -21,6 +22,16 @@ internal class JnaBridge(private val bridge: Bridge) : AppBridge {
     override fun loginView(): LoginView = bridgeJson.decodeFromString(bridge.loginViewJson())
 
     override fun logout() = bridge.logout()
+
+    override fun ordersView(): OrdersView = bridgeJson.decodeFromString(bridge.ordersViewJson())
+
+    override fun refreshOrders() = bridge.refreshOrders()
+
+    override fun selectOrdersSegment(past: Boolean) = bridge.setOrdersSegment(past)
+
+    override fun confirmOrders() = bridge.confirmOrders()
+
+    override fun cancelOrder(positionId: String) = bridge.cancelOrder(positionId)
 
     override fun selectDay(day: String) = bridge.selectDay(day)
 
