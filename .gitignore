@@ -58,3 +58,5 @@ src/ui-cmp/ios-shot.png
 src/ui-cmp/ios-crash.ips
 src/ui-cmp/maestro-ios.log
 src/ui-cmp/ios-shot-selected.png
+src/ui-cmp/.gradle/
+src/ui-cmp/**/build/

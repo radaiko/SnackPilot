@@ -1,8 +1,11 @@
 package dev.radaiko.gourmetclient.cmp.app
 
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -18,10 +21,24 @@ import java.io.File
  *
  * `testTagsAsResourceId` exposes Compose test tags as resource ids so Maestro's `id:` selectors
  * resolve; without it the flows can only match on text.
+ *
+ * Edge-to-edge plus `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` are what make the punch hole real to
+ * Compose: without the cutout mode the system letterboxes the window below the hole and reports
+ * no cutout at all (the shipping app hit exactly this — `5317ec0`). The content insets are then
+ * applied once by `App`, from `WindowInsets.safeDrawing`, which unions the status bar, the
+ * navigation bar and the cutout.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+
         val storage = File(filesDir, "cmp").apply { mkdirs() }.absolutePath
         val bridge = createBridge(storage)
 
