@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import dev.radaiko.gourmetclient.cmp.model.OrdersView
@@ -34,6 +35,15 @@ internal object IosBridge : AppBridge {
     override fun selectOrdersSegment(past: Boolean) = BridgeFfi.setOrdersSegment(past)
 
     override fun confirmOrders() = BridgeFfi.confirmOrders()
+
+    override fun billingView(): BillingView =
+        bridgeJson.decodeFromString(BridgeFfi.billingViewJson())
+
+    override fun selectBillingMonth(offset: Int) = BridgeFfi.selectBillingMonth(offset.toUByte())
+
+    override fun setBillingSource(source: String) = BridgeFfi.setBillingSource(source)
+
+    override fun reloadBilling() = BridgeFfi.reloadBilling()
 
     override fun cancelOrder(positionId: String) = BridgeFfi.cancelOrder(positionId)
 

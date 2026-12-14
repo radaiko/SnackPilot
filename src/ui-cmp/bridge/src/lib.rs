@@ -14,7 +14,9 @@ use std::sync::Arc;
 use serde::Serialize;
 use snackpilot_core::domain::MenuItem;
 use snackpilot_core::domain::OrdersSplit;
-use snackpilot_model::{AppModel, FakePlatform};
+use snackpilot_model::{
+    format_date_long, format_eur, format_time, AppModel, BillingSource, EntrySource, FakePlatform,
+};
 
 uniffi::setup_scaffolding!();
 
@@ -47,6 +49,56 @@ pub struct OrderEntry {
     pub date_label: String,
     /// The cancellation cutoff has passed for this order's day (same rule as ordering).
     pub cutoff: bool,
+}
+
+/// One Abrechnung row (`04-ui-ux.md` §4.7).
+#[derive(Debug, Clone, Serialize)]
+pub struct BillingEntryJson {
+    pub id: String,
+    /// `Mo., 10. Feb. 2026` — the card's date line, formatted in Rust.
+    pub date_label: String,
+    /// `HH:mm`.
+    pub time_label: String,
+    /// `Kantine` or `Automaten`.
+    pub source: String,
+    /// The Ventopay restaurant line; empty for Gourmet cards.
+    pub description: String,
+    pub amount_label: String,
+    /// The Gourmet item rows; Ventopay transactions never show theirs (§4.7).
+    pub items: Vec<BillingLineJson>,
+}
+
+/// A Gourmet bill's item row (§4.7).
+#[derive(Debug, Clone, Serialize)]
+pub struct BillingLineJson {
+    pub count: i64,
+    pub description: String,
+    pub total_label: String,
+}
+
+/// One month chip in the selector (§3.3 item 1).
+#[derive(Debug, Clone, Serialize)]
+pub struct BillingMonthJson {
+    pub offset: u8,
+    pub label: String,
+}
+
+/// The Abrechnung tab (§3.3).
+#[derive(Debug, Clone, Serialize)]
+pub struct BillingViewJson {
+    pub authenticated: bool,
+    pub loading: bool,
+    pub error: Option<String>,
+    pub months: Vec<BillingMonthJson>,
+    pub selected_offset: u8,
+    /// `alle`, `kantine` or `automaten`.
+    pub source: String,
+    pub gesamt_label: String,
+    pub belege: usize,
+    pub zuschuss_label: String,
+    /// §3.3: the column is rendered only when there is a subsidy to show.
+    pub show_zuschuss: bool,
+    pub entries: Vec<BillingEntryJson>,
 }
 
 /// The Bestellungen tab (`04-ui-ux.md` §3.2).
@@ -147,6 +199,29 @@ pub fn bridge_toggle(menu_id: String, day: String) -> Result<(), BridgeError> {
 #[uniffi::export]
 pub fn bridge_orders_view_json() -> Result<String, BridgeError> {
     Ok(global()?.orders_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_billing_view_json() -> Result<String, BridgeError> {
+    Ok(global()?.billing_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_select_billing_month(offset: u8) -> Result<(), BridgeError> {
+    global()?.select_billing_month(offset);
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_reload_billing() -> Result<(), BridgeError> {
+    global()?.reload_billing_view();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_set_billing_source(source: String) -> Result<(), BridgeError> {
+    global()?.set_billing_source_filter(&source);
+    Ok(())
 }
 
 #[uniffi::export]
@@ -296,6 +371,82 @@ impl Bridge {
 
     pub fn set_orders_segment(&self, past: bool) {
         self.model.set_orders_segment(past);
+    }
+
+    /// The Abrechnung view (§3.3) as JSON: totals and entries already respect the source filter,
+    /// so the shell formats what the model hands it and never re-counts.
+    pub fn billing_view_json(&self) -> String {
+        let state = self.model.state();
+        let source = match state.billing_source {
+            BillingSource::All => "alle",
+            BillingSource::Gourmet => "kantine",
+            BillingSource::Ventopay => "automaten",
+        };
+        let totals = self.model.billing_totals();
+        let entries = self
+            .model
+            .merged_entries()
+            .into_iter()
+            .map(|entry| BillingEntryJson {
+                id: entry.id,
+                date_label: format_date_long(entry.epoch_ms),
+                time_label: format_time(entry.epoch_ms),
+                source: match entry.source {
+                    EntrySource::Gourmet => "Kantine",
+                    EntrySource::Ventopay => "Automaten",
+                }
+                .to_string(),
+                description: entry.description,
+                amount_label: format_eur(entry.amount),
+                items: entry
+                    .items
+                    .into_iter()
+                    .map(|line| BillingLineJson {
+                        count: line.count,
+                        description: line.description,
+                        total_label: format_eur(line.total),
+                    })
+                    .collect(),
+            })
+            .collect();
+        let view = BillingViewJson {
+            authenticated: state.gourmet_authenticated || state.ventopay_authenticated,
+            loading: state.billing_loading,
+            error: self.model.billing_error().map(|e| e.message),
+            months: state
+                .month_options
+                .iter()
+                .map(|option| BillingMonthJson {
+                    offset: option.offset,
+                    label: option.label.clone(),
+                })
+                .collect(),
+            selected_offset: state.selected_offset,
+            source: source.to_string(),
+            gesamt_label: format_eur(totals.gesamt),
+            belege: totals.belege,
+            zuschuss_label: format_eur(totals.zuschuss),
+            show_zuschuss: totals.zuschuss > 0.0 && source != "automaten",
+            entries,
+        };
+        serde_json::to_string(&view).unwrap_or_else(|_| "{}".into())
+    }
+
+    pub fn select_billing_month(&self, offset: u8) {
+        self.model.select_month(offset);
+    }
+
+    pub fn reload_billing_view(&self) {
+        self.model.reload_billing();
+    }
+
+    pub fn set_billing_source_filter(&self, source: &str) {
+        let source = match source {
+            "kantine" => BillingSource::Gourmet,
+            "automaten" => BillingSource::Ventopay,
+            _ => BillingSource::All,
+        };
+        self.model.set_billing_source(source);
     }
 
     pub fn confirm_orders(&self) {

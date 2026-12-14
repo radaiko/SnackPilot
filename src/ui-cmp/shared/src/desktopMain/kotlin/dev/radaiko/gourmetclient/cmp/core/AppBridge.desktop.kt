@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import dev.radaiko.gourmetclient.cmp.model.OrdersView
@@ -30,6 +31,15 @@ internal class JnaBridge(private val bridge: Bridge) : AppBridge {
     override fun selectOrdersSegment(past: Boolean) = bridge.setOrdersSegment(past)
 
     override fun confirmOrders() = bridge.confirmOrders()
+
+    override fun billingView(): BillingView =
+        bridgeJson.decodeFromString(bridge.billingViewJson())
+
+    override fun selectBillingMonth(offset: Int) = bridge.selectBillingMonth(offset.toUByte())
+
+    override fun setBillingSource(source: String) = bridge.setBillingSourceFilter(source)
+
+    override fun reloadBilling() = bridge.reloadBillingView()
 
     override fun cancelOrder(positionId: String) = bridge.cancelOrder(positionId)
 

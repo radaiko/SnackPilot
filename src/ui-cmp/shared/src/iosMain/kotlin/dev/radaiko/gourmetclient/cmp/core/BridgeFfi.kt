@@ -6,7 +6,11 @@ import bridgeffi.RustBuffer
 import bridgeffi.RustCallStatus
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_free
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_from_bytes
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_billing_view_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_cancel_order
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_reload_billing
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_billing_month
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_billing_source
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_confirm_orders
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login_view_json
@@ -89,6 +93,34 @@ internal object BridgeFfi {
     fun confirmOrders() = memScoped {
         val status = alloc<RustCallStatus>()
         uniffi_snackpilot_cmp_bridge_fn_func_bridge_confirm_orders(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun billingViewJson(): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_billing_view_json(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun selectBillingMonth(offset: UByte) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_billing_month(offset, status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun setBillingSource(source: String) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_billing_source(
+            rustBuffer(source, status.ptr),
+            status.ptr,
+        )
+        checkStatus(status.ptr)
+    }
+
+    fun reloadBilling() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_reload_billing(status.ptr)
         checkStatus(status.ptr)
     }
 

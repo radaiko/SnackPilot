@@ -169,7 +169,7 @@ fn the_orders_view_publishes_the_split_and_the_banner() {
     bridge
         .login("demo".to_string(), "demo1234!".to_string())
         .expect("demo login never fails");
-    bridge.model_refresh_orders();
+    bridge.refresh_orders();
 
     let orders: serde_json::Value =
         serde_json::from_str(&bridge.orders_view_json()).expect("orders view is JSON");
@@ -188,6 +188,6 @@ fn the_orders_view_publishes_the_split_and_the_banner() {
     );
 
     // Both actions are callable with an empty split and must stay quiet rather than panic.
-    bridge.model_confirm_orders();
-    bridge.model_cancel_order("missing-position");
+    bridge.confirm_orders();
+    bridge.cancel_order("missing-position");
 }

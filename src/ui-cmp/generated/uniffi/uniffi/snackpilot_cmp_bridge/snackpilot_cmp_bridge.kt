@@ -772,6 +772,22 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -797,6 +813,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_constructor_bridge_new(`storageDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_billing_view_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_cancel_order(`ptr`: Pointer,`positionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_confirm_orders(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -817,7 +835,13 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_refresh_orders(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_reload_billing_view(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_select_billing_month(`ptr`: Pointer,`offset`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_select_day(`ptr`: Pointer,`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_billing_source_filter(`ptr`: Pointer,`source`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_orders_segment(`ptr`: Pointer,`past`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -825,6 +849,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_toggle(`ptr`: Pointer,`menuId`: RustBuffer.ByValue,`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_billing_view_json(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_cancel_order(`positionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_confirm_orders(uniffi_out_err: UniffiRustCallStatus, 
@@ -843,7 +869,13 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_orders(uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_reload_billing(uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_billing_month(`offset`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day(`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_billing_source(`source`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_orders_segment(`past`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -965,6 +997,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_snackpilot_cmp_bridge_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_billing_view_json(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_cancel_order(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_confirm_orders(
@@ -983,7 +1017,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_refresh_orders(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_reload_billing(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_select_billing_month(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_select_day(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_billing_source(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_orders_segment(
     ): Short
@@ -992,6 +1032,8 @@ internal interface UniffiLib : Library {
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_submit(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_toggle(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_billing_view_json(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_cancel_order(
     ): Short
@@ -1013,7 +1055,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_refresh_orders(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_reload_billing_view(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_select_billing_month(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_select_day(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_billing_source_filter(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_orders_segment(
     ): Short
@@ -1040,6 +1088,9 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_billing_view_json() != 11858.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_cancel_order() != 735.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1067,7 +1118,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_refresh_orders() != 29450.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_reload_billing() != 55787.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_select_billing_month() != 17076.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_select_day() != 11757.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_billing_source() != 12837.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_orders_segment() != 46579.toShort()) {
@@ -1080,6 +1140,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_toggle() != 59865.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_billing_view_json() != 39752.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_cancel_order() != 16832.toShort()) {
@@ -1112,7 +1175,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_refresh_orders() != 54489.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_reload_billing_view() != 2200.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_select_billing_month() != 35295.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_select_day() != 1471.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_billing_source_filter() != 38946.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_orders_segment() != 36981.toShort()) {
@@ -1173,6 +1245,29 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
  * @suppress
  * */
 object NoPointer
+
+/**
+ * @suppress
+ */
+public object FfiConverterUByte: FfiConverter<UByte, Byte> {
+    override fun lift(value: Byte): UByte {
+        return value.toUByte()
+    }
+
+    override fun read(buf: ByteBuffer): UByte {
+        return lift(buf.get())
+    }
+
+    override fun lower(value: UByte): Byte {
+        return value.toByte()
+    }
+
+    override fun allocationSize(value: UByte) = 1UL
+
+    override fun write(value: UByte, buf: ByteBuffer) {
+        buf.put(value.toByte())
+    }
+}
 
 /**
  * @suppress
@@ -1423,6 +1518,12 @@ private class JavaLangRefCleanable(
  */
 public interface BridgeInterface {
     
+    /**
+     * The Abrechnung view (§3.3) as JSON: totals and entries already respect the source filter,
+     * so the shell formats what the model hands it and never re-counts.
+     */
+    fun `billingViewJson`(): kotlin.String
+    
     fun `cancelOrder`(`positionId`: kotlin.String)
     
     fun `confirmOrders`()
@@ -1454,7 +1555,13 @@ public interface BridgeInterface {
     
     fun `refreshOrders`()
     
+    fun `reloadBillingView`()
+    
+    fun `selectBillingMonth`(`offset`: kotlin.UByte)
+    
     fun `selectDay`(`day`: kotlin.String)
+    
+    fun `setBillingSourceFilter`(`source`: kotlin.String)
     
     fun `setOrdersSegment`(`past`: kotlin.Boolean)
     
@@ -1561,6 +1668,22 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
             UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_clone_bridge(pointer!!, status)
         }
     }
+
+    
+    /**
+     * The Abrechnung view (§3.3) as JSON: totals and entries already respect the source filter,
+     * so the shell formats what the model hands it and never re-counts.
+     */override fun `billingViewJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_billing_view_json(
+        it, _status)
+}
+    }
+    )
+    }
+    
 
     override fun `cancelOrder`(`positionId`: kotlin.String)
         = 
@@ -1688,12 +1811,45 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
     
     
 
+    override fun `reloadBillingView`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_reload_billing_view(
+        it, _status)
+}
+    }
+    
+    
+
+    override fun `selectBillingMonth`(`offset`: kotlin.UByte)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_select_billing_month(
+        it, FfiConverterUByte.lower(`offset`),_status)
+}
+    }
+    
+    
+
     override fun `selectDay`(`day`: kotlin.String)
         = 
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_select_day(
         it, FfiConverterString.lower(`day`),_status)
+}
+    }
+    
+    
+
+    override fun `setBillingSourceFilter`(`source`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_billing_source_filter(
+        it, FfiConverterString.lower(`source`),_status)
 }
     }
     
@@ -1836,6 +1992,16 @@ public object FfiConverterTypeBridgeError : FfiConverterRustBuffer<BridgeExcepti
     }
 
 }
+    @Throws(BridgeException::class) fun `bridgeBillingViewJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_billing_view_json(
+        _status)
+}
+    )
+    }
+    
+
     @Throws(BridgeException::class) fun `bridgeCancelOrder`(`positionId`: kotlin.String)
         = 
     uniffiRustCallWithError(BridgeException) { _status ->
@@ -1920,11 +2086,38 @@ public object FfiConverterTypeBridgeError : FfiConverterRustBuffer<BridgeExcepti
     
     
 
+    @Throws(BridgeException::class) fun `bridgeReloadBilling`()
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_reload_billing(
+        _status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeSelectBillingMonth`(`offset`: kotlin.UByte)
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_billing_month(
+        FfiConverterUByte.lower(`offset`),_status)
+}
+    
+    
+
     @Throws(BridgeException::class) fun `bridgeSelectDay`(`day`: kotlin.String)
         = 
     uniffiRustCallWithError(BridgeException) { _status ->
     UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day(
         FfiConverterString.lower(`day`),_status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeSetBillingSource`(`source`: kotlin.String)
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_billing_source(
+        FfiConverterString.lower(`source`),_status)
 }
     
     

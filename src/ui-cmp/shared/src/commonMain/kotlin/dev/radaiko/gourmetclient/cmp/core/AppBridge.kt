@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import dev.radaiko.gourmetclient.cmp.model.OrdersView
@@ -29,6 +30,14 @@ interface AppBridge {
     fun selectOrdersSegment(past: Boolean)
     fun confirmOrders()
     fun cancelOrder(positionId: String)
+
+    /** The Abrechnung tab (`04-ui-ux.md` §3.3). */
+    fun billingView(): BillingView
+    /** Selecting a month chip loads that month (cached months first). */
+    fun selectBillingMonth(offset: Int)
+    /** The Alle/Kantine/Automaten picker. */
+    fun setBillingSource(source: String)
+    fun reloadBilling()
     fun selectDay(day: String)
     fun toggle(menuId: String, day: String)
     fun submit()

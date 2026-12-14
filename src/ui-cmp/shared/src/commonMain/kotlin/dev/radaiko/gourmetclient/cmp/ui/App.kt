@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.radaiko.gourmetclient.cmp.core.AppBridge
+import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import dev.radaiko.gourmetclient.cmp.model.OrdersView
@@ -40,6 +41,7 @@ fun App(
     var login: LoginView by remember { mutableStateOf(bridge.loginView()) }
     var menus: MenusView by remember { mutableStateOf(bridge.menusView()) }
     var orders: OrdersView by remember { mutableStateOf(bridge.ordersView()) }
+    var billing: BillingView by remember { mutableStateOf(bridge.billingView()) }
     var tab: Tab by remember { mutableStateOf(Tab.Menus) }
     var notice: String? by remember { mutableStateOf(null) }
     var failure: String? by remember { mutableStateOf(null) }
@@ -48,6 +50,7 @@ fun App(
         login = bridge.loginView()
         menus = bridge.menusView()
         orders = bridge.ordersView()
+        billing = bridge.billingView()
     }
 
     MaterialTheme {
@@ -123,9 +126,27 @@ fun App(
                                 },
                             )
 
-                            // The remaining two tabs are not ported yet; they say so rather than
-                            // pretending to be empty states.
-                            Tab.Billing, Tab.Settings -> NotPorted(tab)
+                            Tab.Billing -> BillingScreen(
+                                view = billing.copy(error = billing.error ?: failure),
+                                modifier = modifier,
+                                onSelectMonth = { offset ->
+                                    bridge.selectBillingMonth(offset)
+                                    refresh()
+                                },
+                                onSelectSource = { source ->
+                                    bridge.setBillingSource(source)
+                                    refresh()
+                                },
+                                onRefresh = {
+                                    runCatching { bridge.reloadBilling() }
+                                        .onFailure { failure = it.message }
+                                    refresh()
+                                },
+                            )
+
+                            // Settings is not ported yet; it says so rather than pretending to be
+                            // an empty state.
+                            Tab.Settings -> NotPorted(tab)
                         }
                     }
                     TabBar(selected = tab, onSelect = { selected ->
