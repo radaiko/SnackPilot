@@ -6,16 +6,15 @@ import bridgeffi.RustBuffer
 import bridgeffi.RustCallStatus
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_free
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_from_bytes
-import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_constructor_bridge_new
-import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_method_bridge_login
-import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_method_bridge_menus_json
-import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_method_bridge_refresh_menus
-import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_method_bridge_select_day
-import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_method_bridge_submit
-import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_method_bridge_toggle
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_menus_json
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_menus
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_start
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_toggle
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.CValue
-import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
@@ -26,41 +25,37 @@ import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
-import kotlinx.cinterop.value
 
 /**
  * The raw-C-ABI wrapper around `snackpilot-cmp-bridge`, used by the Apple target.
  *
- * uniffi passes a top-level `String` as a `RustBuffer` holding plain UTF-8 (see
- * `uniffi_core::ffi_converter_impls`: `lower` is `RustBuffer::from_vec(bytes)`; the i32 length
- * prefix exists only inside serialized buffers). Errors arrive through `RustCallStatus`: code 1
- * carries a serialized `BridgeError`, code 2 is a panic.
+ * Every call goes through the bridge's **free functions**, not through an object handle: a raw
+ * pointer held in Kotlin does not keep the Rust `Arc` alive, and the second call then runs on
+ * freed memory (it died in a mutex lock with a faulting address that was UTF-16 text). Rust owns
+ * the instance behind a `OnceLock`, so there is no lifetime for the shell to get wrong.
  *
- * The C ABI exposes no `object_free` — `Arc<Bridge>` handles are released by the Swift bindings,
- * not through C — so the handle is deliberately alive for the process' lifetime.
+ * uniffi passes a top-level `String` as a `RustBuffer` of plain UTF-8 (`uniffi_core`'s
+ * `FfiConverterString::lower` is `RustBuffer::from_vec`; the i32 length prefix only exists inside
+ * serialized buffers). Errors arrive through `RustCallStatus`: code 1 carries a serialized
+ * `BridgeError`, code 2 is a panic.
  */
 internal object BridgeFfi {
-    fun new(storageDir: String): COpaquePointer = memScoped {
+    fun start(storageDir: String) = memScoped {
         val status = alloc<RustCallStatus>()
-        val handle = uniffi_snackpilot_cmp_bridge_fn_constructor_bridge_new(
-            rustBuffer(storageDir, status.ptr),
-            status.ptr,
-        )
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_start(rustBuffer(storageDir, status.ptr), status.ptr)
         checkStatus(status.ptr)
-        handle ?: error("bridge constructor returned null")
     }
 
-    fun menusJson(handle: COpaquePointer): String = memScoped {
+    fun menusJson(): String = memScoped {
         val status = alloc<RustCallStatus>()
-        val buffer = uniffi_snackpilot_cmp_bridge_fn_method_bridge_menus_json(handle, status.ptr)
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_menus_json(status.ptr)
         checkStatus(status.ptr)
         readString(buffer, status.ptr)
     }
 
-    fun login(handle: COpaquePointer, username: String, password: String) = memScoped {
+    fun login(username: String, password: String) = memScoped {
         val status = alloc<RustCallStatus>()
-        uniffi_snackpilot_cmp_bridge_fn_method_bridge_login(
-            handle,
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_login(
             rustBuffer(username, status.ptr),
             rustBuffer(password, status.ptr),
             status.ptr,
@@ -68,26 +63,21 @@ internal object BridgeFfi {
         checkStatus(status.ptr)
     }
 
-    fun refreshMenus(handle: COpaquePointer) = memScoped {
+    fun refreshMenus() = memScoped {
         val status = alloc<RustCallStatus>()
-        uniffi_snackpilot_cmp_bridge_fn_method_bridge_refresh_menus(handle, status.ptr)
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_menus(status.ptr)
         checkStatus(status.ptr)
     }
 
-    fun selectDay(handle: COpaquePointer, day: String) = memScoped {
+    fun selectDay(day: String) = memScoped {
         val status = alloc<RustCallStatus>()
-        uniffi_snackpilot_cmp_bridge_fn_method_bridge_select_day(
-            handle,
-            rustBuffer(day, status.ptr),
-            status.ptr,
-        )
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day(rustBuffer(day, status.ptr), status.ptr)
         checkStatus(status.ptr)
     }
 
-    fun toggle(handle: COpaquePointer, menuId: String, day: String) = memScoped {
+    fun toggle(menuId: String, day: String) = memScoped {
         val status = alloc<RustCallStatus>()
-        uniffi_snackpilot_cmp_bridge_fn_method_bridge_toggle(
-            handle,
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_toggle(
             rustBuffer(menuId, status.ptr),
             rustBuffer(day, status.ptr),
             status.ptr,
@@ -95,14 +85,11 @@ internal object BridgeFfi {
         checkStatus(status.ptr)
     }
 
-    fun submit(handle: COpaquePointer) = memScoped {
+    fun submit() = memScoped {
         val status = alloc<RustCallStatus>()
-        uniffi_snackpilot_cmp_bridge_fn_method_bridge_submit(handle, status.ptr)
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit(status.ptr)
         checkStatus(status.ptr)
     }
-
-    /** Nothing to release through the C ABI; see the class comment. */
-    fun free(@Suppress("UNUSED_PARAMETER") handle: COpaquePointer) = Unit
 
     // ---- buffer plumbing ----
 
@@ -128,9 +115,9 @@ internal object BridgeFfi {
     }
 
     private fun checkStatus(status: CPointer<RustCallStatus>) {
-        val code = status.pointed.code
-        if (code == 0.toByte()) return
-        val kind = if (code == 1.toByte()) "bridge error" else "bridge panic"
+        val code = status.pointed.code.toInt()
+        if (code == 0) return
+        val kind = if (code == 1) "bridge error" else "bridge panic"
         error("$kind (call status $code)")
     }
 }

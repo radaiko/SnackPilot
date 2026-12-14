@@ -56,3 +56,5 @@ src/ui-cmp/ios-xcode.log
 src/ui-cmp/ios-run.log
 src/ui-cmp/ios-shot.png
 src/ui-cmp/ios-crash.ips
+src/ui-cmp/maestro-ios.log
+src/ui-cmp/ios-shot-selected.png

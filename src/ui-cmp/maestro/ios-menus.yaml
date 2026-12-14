@@ -1,0 +1,19 @@
+appId: dev.radaiko.gourmetclient.cmp
+---
+# The iOS half of the port's menus flow: launch, wait for the demo login to fill the plan, pick a
+# dish, and require the order bar to leave its empty state.
+- launchApp:
+    clearState: false
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn:
+    text: "Don’t Allow"
+    optional: true
+- assertVisible: "Menüplan"
+- assertVisible:
+    text: "6,00 €"
+- assertVisible: "Keine Auswahl"
+- tapOn:
+    text: "Wiener Schnitzel.*"
+- assertNotVisible: "Keine Auswahl"

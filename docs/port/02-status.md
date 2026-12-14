@@ -26,15 +26,33 @@ in (`--archive` stays out of the framework; undefined symbols appear at app link
 `generic/platform=iOS Simulator` picks x86_64, which cannot link an arm64-only framework. The Rust
 archive therefore goes into the app's `OTHER_LDFLAGS`.
 
-### Open defect
+## iOS — works end to end
 
-`login` segfaults (`EXC_BAD_ACCESS at 0x10`) in the faulting stack
-`AppModel::login_async` → `StateHub::update` → `Mutex::lock` → `rustls` `OnceBox::get_or_init`.
-Bridge construction and the model's own state updates have already happened at that point, so the
-FFI marshalling is sound; the crash is in the TLS/provider initialisation reachable only from the
-network path. Next step is to compare the reqwest/rustls feature set and linker inputs against the
-shipping gpui iOS build, which does network on the same platform, and to reproduce the call from a
-plain (non-Compose) iOS entry point to rule out threading.
+Builds, installs, launches, logs in, renders the plan, and accepts a tap. Verified on the leased
+iPhone 17 simulator:
+
+- each FFI call succeeds repeatedly (5 consecutive `menus_json` calls, no crash);
+- the demo login runs its full flow (`busy` → `gourmet_logged_in` → `demo_ventopay` → `menus` →
+  `orders` → `billing_loaded` → `busy_off`), i.e. the network path works;
+- the screen shows Menüplan with 7 weekday chips from Mo 14, three Menüs at 6,00 € plus Suppe &
+  Salat, allergens, and "Keine Auswahl";
+- the Maestro flow `src/ui-cmp/maestro/ios-menus.yaml` passes: Menüplan visible, 6,00 € visible,
+  empty order bar, tap Wiener Schnitzel, empty bar gone; the dish shows "Vorgemerkt" and the bar
+  reads "1 Bestellung".
+
+### The defect that took the day
+
+The first C-ABI design passed the bridge as an object handle. The first call after construction
+worked and the second one died inside the model's state mutex with a faulting address that was
+UTF-16 text — a use-after-free: a raw pointer held in Kotlin does not keep the Rust `Arc` alive.
+`BridgeFfi` now calls UniFFI **free functions** and the instance lives in the bridge behind a
+`OnceLock`, so no caller owns a lifetime. The object API stays for the JVM bindings.
+
+Bisection steps that paid off, in case this repeats: print before/after the FFI call (a segfault
+leaves only the last line), call the network-free method twice in a row to see whether the crash
+depends on login at all, and cross-check with the shipping gpui app on the same simulator to clear
+the platform.
+
 
 ## Android
 

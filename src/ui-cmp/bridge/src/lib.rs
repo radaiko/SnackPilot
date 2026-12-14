@@ -33,6 +33,63 @@ impl BridgeError {
     }
 }
 
+/// Process-wide bridge handle.
+///
+/// The object API is fine for the JVM, where the bindings own an `Arc` per handle. On Apple the
+/// shell calls the generated C ABI directly, and a raw pointer held in Kotlin does not keep the
+/// `Arc` alive: the first call succeeds, the second one works on freed memory and dies in a
+/// mutex lock. Rust owning the instance removes that lifetime from every caller.
+static GLOBAL: std::sync::OnceLock<Arc<Bridge>> = std::sync::OnceLock::new();
+
+fn global() -> Result<Arc<Bridge>, BridgeError> {
+    GLOBAL
+        .get()
+        .cloned()
+        .ok_or_else(|| BridgeError::new("bridge is not initialised"))
+}
+
+/// Start the process-wide bridge. Calling it twice is an error rather than a silent reset, so a
+/// host cannot lose the previous instance's state by accident.
+#[uniffi::export]
+pub fn bridge_start(storage_dir: String) -> Result<(), BridgeError> {
+    let bridge = Bridge::new(storage_dir)?;
+    GLOBAL
+        .set(bridge)
+        .map_err(|_| BridgeError::new("bridge is already initialised"))
+}
+
+#[uniffi::export]
+pub fn bridge_menus_json() -> Result<String, BridgeError> {
+    Ok(global()?.menus_json())
+}
+
+#[uniffi::export]
+pub fn bridge_login(username: String, password: String) -> Result<(), BridgeError> {
+    global()?.login(username, password)
+}
+
+#[uniffi::export]
+pub fn bridge_refresh_menus() -> Result<(), BridgeError> {
+    global()?.refresh_menus();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_select_day(day: String) -> Result<(), BridgeError> {
+    global()?.select_day(day);
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_toggle(menu_id: String, day: String) -> Result<(), BridgeError> {
+    global()?.toggle(menu_id, day)
+}
+
+#[uniffi::export]
+pub fn bridge_submit() -> Result<(), BridgeError> {
+    global()?.submit()
+}
+
 /// What the menus screen renders, plus the flags that decide what it may do.
 #[derive(Debug, Serialize)]
 struct MenusView {
