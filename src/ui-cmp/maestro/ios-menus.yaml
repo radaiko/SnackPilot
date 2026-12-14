@@ -55,6 +55,12 @@ appId: dev.radaiko.gourmetclient.cmp
 - assertVisible: "Kantine-Zugangsdaten"
 - assertVisible: "Angemeldet als Demo User"
 - assertVisible: "Benachrichtigungen"
+# §3.6: the Automaten form is the same layout with its own title, subtitle and fixed session line.
+- tapOn: "Automaten-Zugangsdaten"
+- assertVisible: "Für Automaten und Kassenabrechnungen"
+- assertVisible: "Speichern"
+- tapOn: "‹ Einstellungen"
+# §3.7: Darstellung pushes a picker; the Settings row's hint follows the choice.
 - tapOn: "Darstellung"
 - tapOn: "Dunkel"
 - tapOn: "‹ Einstellungen"

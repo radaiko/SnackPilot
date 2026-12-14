@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.radaiko.gourmetclient.cmp.core.AppBridge
+import dev.radaiko.gourmetclient.cmp.model.AutomatenLoginView
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
@@ -50,9 +51,11 @@ fun App(
     var orders: OrdersView by remember { mutableStateOf(bridge.ordersView()) }
     var billing: BillingView by remember { mutableStateOf(bridge.billingView()) }
     var settings: SettingsView by remember { mutableStateOf(bridge.settingsView()) }
+    var automaten: AutomatenLoginView by remember { mutableStateOf(bridge.automatenLoginView()) }
     var tab: Tab by remember { mutableStateOf(Tab.Menus) }
     var route: SettingsRoute? by remember { mutableStateOf(null) }
     var notice: String? by remember { mutableStateOf(null) }
+    var automatenNotice: String? by remember { mutableStateOf(null) }
     var failure: String? by remember { mutableStateOf(null) }
 
     fun refresh() {
@@ -61,6 +64,7 @@ fun App(
         orders = bridge.ordersView()
         billing = bridge.billingView()
         settings = bridge.settingsView()
+        automaten = bridge.automatenLoginView()
     }
 
     // Darstellung (§3.4 item 3): the model owns the preference; "system" defers to the platform.
@@ -132,8 +136,38 @@ fun App(
                         modifier = modifier,
                     )
 
-                    // Automaten login (§3.6) and Benachrichtigungen (§3.7) are not ported yet.
-                    SettingsRoute.Automaten, SettingsRoute.Notifications -> PushedPlaceholder(
+                    // §3.6: the same form as the Kantine login, minus the username section's
+                    // copy — the Ventopay store keeps no user info, so the session line is fixed.
+                    SettingsRoute.Automaten -> LoginScreen(
+                        view = automaten.asLoginView().copy(
+                            errorText = automaten.errorText ?: failure,
+                        ),
+                        notice = automatenNotice,
+                        modifier = modifier,
+                        title = "Automaten-Zugangsdaten",
+                        subtitle = "Für Automaten und Kassenabrechnungen",
+                        sessionLabel = { "Automaten-Sitzung aktiv" },
+                        onSave = { username, password ->
+                            automatenNotice = null
+                            failure = null
+                            runCatching {
+                                bridge.automatenLogin(username, password)
+                                // §3.6: success answers with this exact copy.
+                                automatenNotice = "Automaten-Zugangsdaten sicher gespeichert"
+                            }.onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onLogout = {
+                            runCatching { bridge.automatenLogout() }
+                                .onFailure { failure = it.message }
+                            automatenNotice = null
+                            refresh()
+                        },
+                        onBack = { route = null; automatenNotice = null },
+                    )
+
+                    // Benachrichtigungen (§3.7) is not ported yet.
+                    SettingsRoute.Notifications -> PushedPlaceholder(
                         title = open.title,
                         onBack = { route = null },
                         modifier = modifier,

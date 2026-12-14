@@ -102,6 +102,17 @@ pub struct BillingViewJson {
     pub entries: Vec<BillingEntryJson>,
 }
 
+/// The Automaten login screen's state (`04-ui-ux.md` §3.6). Ventopay keeps no user info, so there
+/// is no username here — only the saved form values and the session flag.
+#[derive(Debug, Clone, Serialize)]
+pub struct AutomatenLoginJson {
+    pub authenticated: bool,
+    pub saved_username: String,
+    pub saved_password: String,
+    pub busy: bool,
+    pub error_text: Option<String>,
+}
+
 /// The Einstellungen tab's row states (`04-ui-ux.md` §3.4). Hints are built here so the screen
 /// never formats a status itself.
 #[derive(Debug, Clone, Serialize)]
@@ -221,6 +232,22 @@ pub fn bridge_orders_view_json() -> Result<String, BridgeError> {
 #[uniffi::export]
 pub fn bridge_billing_view_json() -> Result<String, BridgeError> {
     Ok(global()?.billing_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_automaten_login_json() -> Result<String, BridgeError> {
+    Ok(global()?.automaten_login_json())
+}
+
+#[uniffi::export]
+pub fn bridge_automaten_login(username: String, password: String) -> Result<(), BridgeError> {
+    global()?.automaten_login(username, password)
+}
+
+#[uniffi::export]
+pub fn bridge_automaten_logout() -> Result<(), BridgeError> {
+    global()?.automaten_logout();
+    Ok(())
 }
 
 #[uniffi::export]
@@ -458,6 +485,31 @@ impl Bridge {
             entries,
         };
         serde_json::to_string(&view).unwrap_or_else(|_| "{}".into())
+    }
+
+    /// The Automaten login screen (§3.6).
+    pub fn automaten_login_json(&self) -> String {
+        let state = self.model.state();
+        let (saved_username, saved_password) = self.model.saved_credentials(true);
+        let view = AutomatenLoginJson {
+            authenticated: state.ventopay_authenticated,
+            saved_username: saved_username.unwrap_or_default(),
+            saved_password: saved_password.unwrap_or_default(),
+            busy: state.ventopay_busy,
+            error_text: state.ventopay_error.map(|e| e.message),
+        };
+        serde_json::to_string(&view).unwrap_or_else(|_| "{}".into())
+    }
+
+    /// §3.6: save then authenticate, exactly as the Kantine form does.
+    pub fn automaten_login(&self, username: String, password: String) -> Result<(), BridgeError> {
+        self.model
+            .ventopay_login(&username, &password, true)
+            .map_err(|e| BridgeError::new(e.to_string()))
+    }
+
+    pub fn automaten_logout(&self) {
+        self.model.ventopay_logout();
     }
 
     /// The Einstellungen tab (§3.4) as JSON.

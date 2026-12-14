@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.AutomatenLoginView
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.SettingsView
@@ -32,6 +33,14 @@ internal class JnaBridge(private val bridge: Bridge) : AppBridge {
     override fun selectOrdersSegment(past: Boolean) = bridge.setOrdersSegment(past)
 
     override fun confirmOrders() = bridge.confirmOrders()
+
+    override fun automatenLoginView(): AutomatenLoginView =
+        bridgeJson.decodeFromString(bridge.automatenLoginJson())
+
+    override fun automatenLogin(username: String, password: String) =
+        bridge.automatenLogin(username, password)
+
+    override fun automatenLogout() = bridge.automatenLogout()
 
     override fun settingsView(): SettingsView =
         bridgeJson.decodeFromString(bridge.settingsViewJson())

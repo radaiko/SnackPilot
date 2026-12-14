@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.AutomatenLoginView
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.SettingsView
@@ -36,6 +37,14 @@ internal object IosBridge : AppBridge {
     override fun selectOrdersSegment(past: Boolean) = BridgeFfi.setOrdersSegment(past)
 
     override fun confirmOrders() = BridgeFfi.confirmOrders()
+
+    override fun automatenLoginView(): AutomatenLoginView =
+        bridgeJson.decodeFromString(BridgeFfi.automatenLoginJson())
+
+    override fun automatenLogin(username: String, password: String) =
+        BridgeFfi.automatenLogin(username, password)
+
+    override fun automatenLogout() = BridgeFfi.automatenLogout()
 
     override fun settingsView(): SettingsView =
         bridgeJson.decodeFromString(BridgeFfi.settingsViewJson())

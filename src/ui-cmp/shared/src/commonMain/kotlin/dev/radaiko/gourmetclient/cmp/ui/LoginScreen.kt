@@ -47,6 +47,11 @@ fun LoginScreen(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    // §3.6 reuses this layout for the Automaten form: only the title, the subtitle and the
+    // session line differ.
+    title: String = "Kantine-Zugangsdaten",
+    subtitle: String? = null,
+    sessionLabel: (String) -> String = { "Angemeldet als: $it" },
 ) {
     var username by remember(view.savedUsername) { mutableStateOf(view.savedUsername) }
     var password by remember(view.savedPassword) { mutableStateOf(view.savedPassword) }
@@ -66,11 +71,19 @@ fun LoginScreen(
         }
 
         Text(
-            "Kantine-Zugangsdaten",
+            title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),
+            modifier = Modifier.padding(top = 4.dp, bottom = if (subtitle == null) 24.dp else 4.dp),
         )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 24.dp).testTag("login-subtitle"),
+            )
+        }
 
         Text(
             "Benutzername",
@@ -152,6 +165,7 @@ fun LoginScreen(
             SessionSection(
                 view = view,
                 onLogout = onLogout,
+                label = sessionLabel,
             )
         }
     }
@@ -195,10 +209,10 @@ private fun Alerts(complaint: String?, failure: String?, notice: String?) {
 }
 
 @Composable
-private fun SessionSection(view: LoginView, onLogout: () -> Unit) {
+private fun SessionSection(view: LoginView, onLogout: () -> Unit, label: (String) -> String) {
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Angemeldet als: ${view.username}",
+            label(view.username),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("login-session"),
         )
