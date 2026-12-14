@@ -109,7 +109,14 @@ fun MenuScreen(
 
                 else -> LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp),
+                    // The floating pill hovers over the list, so the last card needs room to
+                    // scroll clear of it: v1 keeps 100dp of list bottom padding for that reason.
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 16.dp,
+                        end = 16.dp,
+                        bottom = fabBottomInset() + 56.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(dishes, key = { it.id }) { dish ->
