@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -8,7 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,9 +28,11 @@ import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import dev.radaiko.gourmetclient.cmp.model.OrdersView
+import dev.radaiko.gourmetclient.cmp.model.SettingsView
 
 /**
- * App root: the Kantine login until the Gourmet session is up, then the four tabs.
+ * App root: the Kantine login until the Gourmet session is up, then the four tabs and the screens
+ * they push (`04-ui-ux.md` §2, §3).
  *
  * Every action re-reads the model instead of patching local copies — the model owns state, the
  * shell renders it. The success notice is local because v1 shows it once, as an alert.
@@ -42,7 +49,9 @@ fun App(
     var menus: MenusView by remember { mutableStateOf(bridge.menusView()) }
     var orders: OrdersView by remember { mutableStateOf(bridge.ordersView()) }
     var billing: BillingView by remember { mutableStateOf(bridge.billingView()) }
+    var settings: SettingsView by remember { mutableStateOf(bridge.settingsView()) }
     var tab: Tab by remember { mutableStateOf(Tab.Menus) }
+    var route: SettingsRoute? by remember { mutableStateOf(null) }
     var notice: String? by remember { mutableStateOf(null) }
     var failure: String? by remember { mutableStateOf(null) }
 
@@ -51,9 +60,20 @@ fun App(
         menus = bridge.menusView()
         orders = bridge.ordersView()
         billing = bridge.billingView()
+        settings = bridge.settingsView()
     }
 
-    MaterialTheme {
+    // Darstellung (§3.4 item 3): the model owns the preference; "system" defers to the platform.
+    val dark = when (settings.theme) {
+        "dark" -> true
+        "light" -> false
+        else -> isSystemInDarkTheme()
+    }
+
+    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        // The surface fills the window so the band under the status bar and the home indicator
+        // takes the theme's background too; only the content is inset.
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         // The screens sit under the status bar by design (§3: no nav header), so the inset is
         // applied once here: safe drawing covers the status bar, the home indicator, the Android
         // navigation bar and any display cutout / punch hole.
@@ -63,27 +83,62 @@ fun App(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .testTag("app-content"),
         ) {
-            if (!login.authenticated) {
+            fun signIn(username: String, password: String) {
+                failure = null
+                notice = null
+                runCatching {
+                    bridge.login(username, password)
+                    // §3.5: success answers with this exact copy.
+                    notice = "Kantine-Zugangsdaten sicher gespeichert"
+                }.onFailure { failure = it.message }
+                refresh()
+            }
+
+            fun signOut() {
+                runCatching { bridge.logout() }.onFailure { failure = it.message }
+                notice = null
+                refresh()
+            }
+
+            if (!login.authenticated && route == null) {
                 LoginScreen(
                     view = login.copy(errorText = login.errorText ?: failure),
                     notice = notice,
                     modifier = modifier,
-                    onSave = { username, password ->
-                        failure = null
-                        notice = null
-                        runCatching {
-                            bridge.login(username, password)
-                            // §3.5: success answers with this exact copy.
-                            notice = "Kantine-Zugangsdaten sicher gespeichert"
-                        }.onFailure { failure = it.message }
-                        refresh()
-                    },
-                    onLogout = {
-                        runCatching { bridge.logout() }.onFailure { failure = it.message }
-                        notice = null
-                        refresh()
-                    },
+                    onSave = { username, password -> signIn(username, password) },
+                    onLogout = { signOut() },
                 )
+            } else if (route != null) {
+                // A pushed screen covers the tabs, as v1's stack does.
+                val open = route!!
+                when (open) {
+                    SettingsRoute.Kantine -> LoginScreen(
+                        view = login.copy(errorText = login.errorText ?: failure),
+                        notice = notice,
+                        modifier = modifier,
+                        onSave = { username, password -> signIn(username, password) },
+                        onLogout = { signOut() },
+                        onBack = { route = null },
+                    )
+
+                    SettingsRoute.Appearance -> AppearanceScreen(
+                        theme = settings.theme,
+                        onSelect = { theme ->
+                            runCatching { bridge.setThemePreference(theme) }
+                                .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onBack = { route = null },
+                        modifier = modifier,
+                    )
+
+                    // Automaten login (§3.6) and Benachrichtigungen (§3.7) are not ported yet.
+                    SettingsRoute.Automaten, SettingsRoute.Notifications -> PushedPlaceholder(
+                        title = open.title,
+                        onBack = { route = null },
+                        modifier = modifier,
+                    )
+                }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
@@ -144,9 +199,11 @@ fun App(
                                 },
                             )
 
-                            // Settings is not ported yet; it says so rather than pretending to be
-                            // an empty state.
-                            Tab.Settings -> NotPorted(tab)
+                            Tab.Settings -> SettingsScreen(
+                                view = settings,
+                                modifier = modifier,
+                                onOpen = { route = it },
+                            )
                         }
                     }
                     TabBar(selected = tab, onSelect = { selected ->
@@ -161,6 +218,7 @@ fun App(
                 }
             }
         }
+        }
     }
 
     // §3.1: the menus pipeline also runs when the session becomes authenticated.
@@ -172,16 +230,19 @@ fun App(
     }
 }
 
+/** A pushed screen that is not ported yet says so and offers the way back. */
 @Composable
-private fun NotPorted(tab: Tab) {
-    Box(
-        modifier = Modifier.fillMaxWidth().fillMaxSize().testTag("tab-placeholder"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "${tab.title} ist noch nicht portiert",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun PushedPlaceholder(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().testTag("pushed-placeholder")) {
+        TextButton(onClick = onBack, modifier = Modifier.testTag("pushed-back")) {
+            Text("‹ Einstellungen")
+        }
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Text(
+                "${title} ist noch nicht portiert",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

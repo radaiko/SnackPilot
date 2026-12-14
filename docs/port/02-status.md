@@ -35,10 +35,11 @@ archive therefore goes into the app's `OTHER_LDFLAGS`.
 | Tab bar (§2) | ported; iOS glass pill with icons + active dot, Android material bar with labels |
 | Bestellungen (§3.2) | ported; segments with counts, model-built confirm banner, cards, cancel dialog with the cutoff and single-flight guard |
 | Abrechnung (§3.3) | ported; month chips, source chips, summary bar with the subsidised-gate, `BillCard` with Gourmet item rows and the Ventopay restaurant line |
-| Automaten login (§3.6) | not ported |
-| Settings, notifications, appearance, updates | not ported (Einstellungen says so) |
+| Automaten login (§3.6) | not ported (row pushes a placeholder) |
+| Einstellungen (§3.4) | ported; four rows with model-built hints, Darstellung picker (§1.2 theme actually applied), Datenschutz dialog with v1's exact copy |
+| Benachrichtigungen (§3.7), updates | not ported |
 
-The login form's back affordance points at Settings and is inert until that screen exists.
+The login form's back affordance returns to Einstellungen when pushed from it, and is inert at the app root.
 
 ## iOS — works end to end
 

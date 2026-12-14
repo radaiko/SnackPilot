@@ -7,6 +7,8 @@ import bridgeffi.RustCallStatus
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_free
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_from_bytes
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_billing_view_json
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_settings_view_json
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_theme_preference
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_cancel_order
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_reload_billing
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_billing_month
@@ -93,6 +95,22 @@ internal object BridgeFfi {
     fun confirmOrders() = memScoped {
         val status = alloc<RustCallStatus>()
         uniffi_snackpilot_cmp_bridge_fn_func_bridge_confirm_orders(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun settingsViewJson(): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_settings_view_json(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun setThemePreference(theme: String) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_theme_preference(
+            rustBuffer(theme, status.ptr),
+            status.ptr,
+        )
         checkStatus(status.ptr)
     }
 

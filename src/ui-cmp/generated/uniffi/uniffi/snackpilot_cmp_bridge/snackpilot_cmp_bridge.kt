@@ -788,6 +788,14 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -845,6 +853,10 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_orders_segment(`ptr`: Pointer,`past`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_theme_preference_from(`ptr`: Pointer,`theme`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_settings_view_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_submit(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_toggle(`ptr`: Pointer,`menuId`: RustBuffer.ByValue,`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -879,6 +891,10 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_orders_segment(`past`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_theme_preference(`theme`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_settings_view_json(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_start(`storageDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit(uniffi_out_err: UniffiRustCallStatus, 
@@ -1027,6 +1043,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_orders_segment(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_theme_preference(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_settings_view_json(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_start(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_submit(
@@ -1064,6 +1084,10 @@ internal interface UniffiLib : Library {
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_billing_source_filter(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_orders_segment(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_theme_preference_from(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_settings_view_json(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_submit(
     ): Short
@@ -1133,6 +1157,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_orders_segment() != 46579.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_theme_preference() != 63353.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_settings_view_json() != 42496.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_start() != 28087.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1188,6 +1218,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_orders_segment() != 36981.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_theme_preference_from() != 48936.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_settings_view_json() != 45509.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_submit() != 62533.toShort()) {
@@ -1565,6 +1601,16 @@ public interface BridgeInterface {
     
     fun `setOrdersSegment`(`past`: kotlin.Boolean)
     
+    /**
+     * The Darstellung picker's write (§3.4 item 3, themes §1.2).
+     */
+    fun `setThemePreferenceFrom`(`theme`: kotlin.String)
+    
+    /**
+     * The Einstellungen tab (§3.4) as JSON.
+     */
+    fun `settingsViewJson`(): kotlin.String
+    
     fun `submit`()
     
     /**
@@ -1867,6 +1913,35 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
     
 
     
+    /**
+     * The Darstellung picker's write (§3.4 item 3, themes §1.2).
+     */override fun `setThemePreferenceFrom`(`theme`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_theme_preference_from(
+        it, FfiConverterString.lower(`theme`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The Einstellungen tab (§3.4) as JSON.
+     */override fun `settingsViewJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_settings_view_json(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(BridgeException::class)override fun `submit`()
         = 
     callWithPointer {
@@ -2129,6 +2204,25 @@ public object FfiConverterTypeBridgeError : FfiConverterRustBuffer<BridgeExcepti
         FfiConverterBoolean.lower(`past`),_status)
 }
     
+    
+
+    @Throws(BridgeException::class) fun `bridgeSetThemePreference`(`theme`: kotlin.String)
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_theme_preference(
+        FfiConverterString.lower(`theme`),_status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeSettingsViewJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_settings_view_json(
+        _status)
+}
+    )
+    }
     
 
         /**

@@ -16,6 +16,7 @@ use snackpilot_core::domain::MenuItem;
 use snackpilot_core::domain::OrdersSplit;
 use snackpilot_model::{
     format_date_long, format_eur, format_time, AppModel, BillingSource, EntrySource, FakePlatform,
+    ThemePreference,
 };
 
 uniffi::setup_scaffolding!();
@@ -99,6 +100,22 @@ pub struct BillingViewJson {
     /// §3.3: the column is rendered only when there is a subsidy to show.
     pub show_zuschuss: bool,
     pub entries: Vec<BillingEntryJson>,
+}
+
+/// The Einstellungen tab's row states (`04-ui-ux.md` §3.4). Hints are built here so the screen
+/// never formats a status itself.
+#[derive(Debug, Clone, Serialize)]
+pub struct SettingsViewJson {
+    pub gourmet_authenticated: bool,
+    /// `Angemeldet als …` or `Nicht angemeldet` for the Kantine row.
+    pub kantine_hint: String,
+    pub ventopay_authenticated: bool,
+    /// `Sitzung aktiv` or `Nicht angemeldet` for the Automaten row.
+    pub automaten_hint: String,
+    /// `system`, `light` or `dark`.
+    pub theme: String,
+    /// `System`, `Hell` or `Dunkel` — the Darstellung row's hint.
+    pub theme_label: String,
 }
 
 /// The Bestellungen tab (`04-ui-ux.md` §3.2).
@@ -204,6 +221,17 @@ pub fn bridge_orders_view_json() -> Result<String, BridgeError> {
 #[uniffi::export]
 pub fn bridge_billing_view_json() -> Result<String, BridgeError> {
     Ok(global()?.billing_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_settings_view_json() -> Result<String, BridgeError> {
+    Ok(global()?.settings_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_set_theme_preference(theme: String) -> Result<(), BridgeError> {
+    global()?.set_theme_preference_from(&theme);
+    Ok(())
 }
 
 #[uniffi::export]
@@ -430,6 +458,45 @@ impl Bridge {
             entries,
         };
         serde_json::to_string(&view).unwrap_or_else(|_| "{}".into())
+    }
+
+    /// The Einstellungen tab (§3.4) as JSON.
+    pub fn settings_view_json(&self) -> String {
+        let state = self.model.state();
+        let theme_label = match state.theme {
+            ThemePreference::System => "System",
+            ThemePreference::Light => "Hell",
+            ThemePreference::Dark => "Dunkel",
+        };
+        let login = self.model.state().user_info;
+        let kantine_hint = if state.gourmet_authenticated {
+            format!(
+                "Angemeldet als {}",
+                login.as_ref().map(|u| u.username.clone()).unwrap_or_default()
+            )
+        } else {
+            "Nicht angemeldet".to_string()
+        };
+        let automaten_hint = if state.ventopay_authenticated {
+            "Sitzung aktiv"
+        } else {
+            "Nicht angemeldet"
+        };
+        let view = SettingsViewJson {
+            gourmet_authenticated: state.gourmet_authenticated,
+            kantine_hint,
+            ventopay_authenticated: state.ventopay_authenticated,
+            automaten_hint: automaten_hint.to_string(),
+            theme: state.theme.raw_value().to_string(),
+            theme_label: theme_label.to_string(),
+        };
+        serde_json::to_string(&view).unwrap_or_else(|_| "{}".into())
+    }
+
+    /// The Darstellung picker's write (§3.4 item 3, themes §1.2).
+    pub fn set_theme_preference_from(&self, theme: &str) {
+        let theme = theme.parse::<ThemePreference>().unwrap_or_default();
+        self.model.set_theme_preference(theme);
     }
 
     pub fn select_billing_month(&self, offset: u8) {

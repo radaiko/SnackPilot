@@ -2,6 +2,7 @@ package dev.radaiko.gourmetclient.cmp.core
 
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
+import dev.radaiko.gourmetclient.cmp.model.SettingsView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import dev.radaiko.gourmetclient.cmp.model.OrdersView
 import uniffi.snackpilot_cmp_bridge.Bridge
@@ -31,6 +32,11 @@ internal class JnaBridgeAndroid(private val bridge: Bridge) : AppBridge {
     override fun selectOrdersSegment(past: Boolean) = bridge.setOrdersSegment(past)
 
     override fun confirmOrders() = bridge.confirmOrders()
+
+    override fun settingsView(): SettingsView =
+        bridgeJson.decodeFromString(bridge.settingsViewJson())
+
+    override fun setThemePreference(theme: String) = bridge.setThemePreferenceFrom(theme)
 
     override fun billingView(): BillingView =
         bridgeJson.decodeFromString(bridge.billingViewJson())

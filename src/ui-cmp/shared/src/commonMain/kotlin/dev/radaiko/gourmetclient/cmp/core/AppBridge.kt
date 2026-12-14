@@ -2,6 +2,7 @@ package dev.radaiko.gourmetclient.cmp.core
 
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
+import dev.radaiko.gourmetclient.cmp.model.SettingsView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import dev.radaiko.gourmetclient.cmp.model.OrdersView
 import kotlinx.serialization.json.Json
@@ -30,6 +31,11 @@ interface AppBridge {
     fun selectOrdersSegment(past: Boolean)
     fun confirmOrders()
     fun cancelOrder(positionId: String)
+
+    /** The Einstellungen tab's row states (`04-ui-ux.md` §3.4). */
+    fun settingsView(): SettingsView
+    /** Darstellung: `system`, `light` or `dark`. */
+    fun setThemePreference(theme: String)
 
     /** The Abrechnung tab (`04-ui-ux.md` §3.3). */
     fun billingView(): BillingView

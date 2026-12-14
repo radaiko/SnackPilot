@@ -46,6 +46,7 @@ fun LoginScreen(
     onSave: (username: String, password: String) -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     var username by remember(view.savedUsername) { mutableStateOf(view.savedUsername) }
     var password by remember(view.savedPassword) { mutableStateOf(view.savedPassword) }
@@ -58,8 +59,9 @@ fun LoginScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        // The settings screen is not ported yet, so the affordance is inert on purpose.
-        TextButton(onClick = {}, modifier = Modifier.testTag("login-back")) {
+        // Pushed from Einstellungen (§3.4 item 1). At the app root there is nothing to go back to,
+        // so the affordance stays inert there.
+        TextButton(onClick = { onBack?.invoke() }, modifier = Modifier.testTag("login-back")) {
             Text("‹ Einstellungen", color = MaterialTheme.colorScheme.primary)
         }
 
