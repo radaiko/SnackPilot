@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.AppearanceView
 import dev.radaiko.gourmetclient.cmp.model.AutomatenLoginView
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
@@ -32,6 +33,11 @@ interface AppBridge {
     fun selectOrdersSegment(past: Boolean)
     fun confirmOrders()
     fun cancelOrder(positionId: String)
+
+    /** The Darstellung screen (`01-screen-map.md` §7): presets and resolved palettes. */
+    fun appearanceView(): AppearanceView
+    fun setDarkPreset(id: String)
+    fun setLightPreset(id: String)
 
     /** The Automaten login screen (`04-ui-ux.md` §3.6). */
     fun automatenLoginView(): AutomatenLoginView

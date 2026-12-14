@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import dev.radaiko.gourmetclient.cmp.core.AppBridge
+import dev.radaiko.gourmetclient.cmp.model.AppearanceView
 import dev.radaiko.gourmetclient.cmp.model.AutomatenLoginView
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import dev.radaiko.gourmetclient.cmp.model.LoginView
@@ -51,6 +52,7 @@ fun App(
     var orders: OrdersView by remember { mutableStateOf(bridge.ordersView()) }
     var billing: BillingView by remember { mutableStateOf(bridge.billingView()) }
     var settings: SettingsView by remember { mutableStateOf(bridge.settingsView()) }
+    var appearance: AppearanceView by remember { mutableStateOf(bridge.appearanceView()) }
     var automaten: AutomatenLoginView by remember { mutableStateOf(bridge.automatenLoginView()) }
     var tab: Tab by remember { mutableStateOf(Tab.Menus) }
     var route: SettingsRoute? by remember { mutableStateOf(null) }
@@ -65,16 +67,34 @@ fun App(
         billing = bridge.billingView()
         settings = bridge.settingsView()
         automaten = bridge.automatenLoginView()
+        appearance = bridge.appearanceView()
     }
 
-    // Darstellung (§3.4 item 3): the model owns the preference; "system" defers to the platform.
-    val dark = when (settings.theme) {
+    // Darstellung (`01-screen-map.md` §7): the model owns the preference and the two presets;
+    // Compose only resolves "system" against the OS appearance and paints the model's palette.
+    val dark = when (appearance.theme) {
         "dark" -> true
         "light" -> false
         else -> isSystemInDarkTheme()
     }
+    val palette = if (dark) appearance.paletteDark else appearance.paletteLight
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    val scheme = if (palette.accent.isEmpty()) base else base.copy(
+        primary = colorFromHex(palette.accent),
+        onPrimary = colorFromHex(palette.onAccent),
+        primaryContainer = colorFromHex(palette.accentSurface),
+        onPrimaryContainer = colorFromHex(palette.text),
+        background = colorFromHex(palette.background),
+        onBackground = colorFromHex(palette.text),
+        surface = colorFromHex(palette.surface),
+        onSurface = colorFromHex(palette.text),
+        surfaceVariant = colorFromHex(palette.surfaceAlt),
+        onSurfaceVariant = colorFromHex(palette.textSecondary),
+        outline = colorFromHex(palette.borderStrong),
+        outlineVariant = colorFromHex(palette.border),
+    )
 
-    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+    MaterialTheme(colorScheme = scheme) {
         // The surface fills the window so the band under the status bar and the home indicator
         // takes the theme's background too; only the content is inset.
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
@@ -126,10 +146,17 @@ fun App(
                     )
 
                     SettingsRoute.Appearance -> AppearanceScreen(
-                        theme = settings.theme,
-                        onSelect = { theme ->
+                        view = appearance,
+                        darkResolved = dark,
+                        onSelectTheme = { theme ->
                             runCatching { bridge.setThemePreference(theme) }
                                 .onFailure { failure = it.message }
+                            refresh()
+                        },
+                        onSelectPreset = { isDark, id ->
+                            runCatching {
+                                if (isDark) bridge.setDarkPreset(id) else bridge.setLightPreset(id)
+                            }.onFailure { failure = it.message }
                             refresh()
                         },
                         onBack = { route = null },

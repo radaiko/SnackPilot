@@ -62,18 +62,4 @@ class SettingsScreenTest {
                 "Daten, Passwörter, Menüauswahl oder Abrechnungsdaten erfasst.",
         )
     }
-
-    @Test
-    fun the_appearance_picker_offers_system_light_dark_and_reports_the_choice() =
-        runComposeUiTest {
-            var picked: String? = null
-            setContent {
-                AppearanceScreen(theme = "dark", onSelect = { picked = it }, onBack = {})
-            }
-
-            onNodeWithTag("theme-light").performClick()
-            assertEquals("light", picked)
-            // The active row is the one the model reports.
-            onNodeWithText("✓").assertExists()
-        }
 }

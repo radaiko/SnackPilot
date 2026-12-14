@@ -62,6 +62,8 @@ appId: dev.radaiko.gourmetclient.cmp
 - tapOn: "‹ Einstellungen"
 # §3.7: Darstellung pushes a picker; the Settings row's hint follows the choice.
 - tapOn: "Darstellung"
+- assertVisible: "Dunkles Farbschema"
+- assertVisible: "One Dark"
 - tapOn: "Dunkel"
 - tapOn: "‹ Einstellungen"
 - assertVisible: "Dunkel"

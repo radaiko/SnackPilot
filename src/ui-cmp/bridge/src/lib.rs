@@ -102,6 +102,62 @@ pub struct BillingViewJson {
     pub entries: Vec<BillingEntryJson>,
 }
 
+/// One selectable palette on the Darstellung screen (`01-screen-map.md` §7). The row paints its
+/// own palette, so every colour it needs crosses the bridge.
+#[derive(Debug, Clone, Serialize)]
+pub struct PaletteJson {
+    pub id: String,
+    pub label: String,
+    pub background: String,
+    pub surface: String,
+    pub border: String,
+    pub border_strong: String,
+    pub text: String,
+    pub accent: String,
+    pub accent_surface: String,
+    pub on_accent: String,
+    pub surface_alt: String,
+    pub text_secondary: String,
+    pub text_tertiary: String,
+    pub selected: bool,
+}
+
+/// The Darstellung screen (`01-screen-map.md` §7): the three theme choices, the two preset lists
+/// and the resolved palette the app itself paints with.
+#[derive(Debug, Clone, Serialize)]
+pub struct AppearanceViewJson {
+    /// `system`, `light` or `dark`.
+    pub theme: String,
+    pub theme_label: String,
+    pub light_theme: String,
+    pub dark_theme: String,
+    pub light: Vec<PaletteJson>,
+    pub dark: Vec<PaletteJson>,
+    /// The palette for the light appearance (the selected light preset).
+    pub palette_light: PaletteJson,
+    /// The palette for the dark appearance (the selected dark preset).
+    pub palette_dark: PaletteJson,
+}
+
+fn palette(p: &snackpilot_model::tokens::Preset, selected: bool) -> PaletteJson {
+    PaletteJson {
+        id: p.id.to_string(),
+        label: p.label.to_string(),
+        background: p.background.to_string(),
+        surface: p.surface.to_string(),
+        border: p.border.to_string(),
+        border_strong: p.border_strong.to_string(),
+        text: p.text.to_string(),
+        accent: p.accent.to_string(),
+        accent_surface: p.accent_surface.to_string(),
+        on_accent: p.on_accent.to_string(),
+        surface_alt: p.surface_alt.to_string(),
+        text_secondary: p.text_secondary.to_string(),
+        text_tertiary: p.text_tertiary.to_string(),
+        selected,
+    }
+}
+
 /// The Automaten login screen's state (`04-ui-ux.md` §3.6). Ventopay keeps no user info, so there
 /// is no username here — only the saved form values and the session flag.
 #[derive(Debug, Clone, Serialize)]
@@ -232,6 +288,23 @@ pub fn bridge_orders_view_json() -> Result<String, BridgeError> {
 #[uniffi::export]
 pub fn bridge_billing_view_json() -> Result<String, BridgeError> {
     Ok(global()?.billing_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_appearance_view_json() -> Result<String, BridgeError> {
+    Ok(global()?.appearance_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_set_dark_preset(id: String) -> Result<(), BridgeError> {
+    global()?.set_dark_preset(&id);
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_set_light_preset(id: String) -> Result<(), BridgeError> {
+    global()?.set_light_preset(&id);
+    Ok(())
 }
 
 #[uniffi::export]
@@ -510,6 +583,45 @@ impl Bridge {
 
     pub fn automaten_logout(&self) {
         self.model.ventopay_logout();
+    }
+
+    /// The Darstellung screen (`01-screen-map.md` §7) as JSON.
+    pub fn appearance_view_json(&self) -> String {
+        use snackpilot_model::tokens;
+        let state = self.model.state();
+        let theme_label = match state.theme {
+            ThemePreference::System => "System",
+            ThemePreference::Light => "Hell",
+            ThemePreference::Dark => "Dunkel",
+        };
+        let list = |dark: bool, selected_id: &str| -> Vec<PaletteJson> {
+            let selected = tokens::preset(selected_id, dark).id;
+            tokens::presets(dark)
+                .map(|p| palette(p, p.id == selected))
+                .collect()
+        };
+        let light = list(false, state.light_theme);
+        let dark = list(true, state.dark_theme);
+        let effective = |dark: bool, id: &str| palette(tokens::preset(id, dark), true);
+        let view = AppearanceViewJson {
+            theme: state.theme.raw_value().to_string(),
+            theme_label: theme_label.to_string(),
+            light_theme: state.light_theme.to_string(),
+            dark_theme: state.dark_theme.to_string(),
+            palette_light: effective(false, state.light_theme),
+            palette_dark: effective(true, state.dark_theme),
+            light,
+            dark,
+        };
+        serde_json::to_string(&view).unwrap_or_else(|_| "{}".into())
+    }
+
+    pub fn set_dark_preset(&self, id: &str) {
+        self.model.set_dark_theme(id);
+    }
+
+    pub fn set_light_preset(&self, id: &str) {
+        self.model.set_light_theme(id);
     }
 
     /// The Einstellungen tab (§3.4) as JSON.

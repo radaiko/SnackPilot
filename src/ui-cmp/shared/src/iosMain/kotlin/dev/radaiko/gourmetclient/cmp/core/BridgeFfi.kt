@@ -6,9 +6,12 @@ import bridgeffi.RustBuffer
 import bridgeffi.RustCallStatus
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_free
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_from_bytes
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_appearance_view_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_login
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_login_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_logout
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_dark_preset
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_light_preset
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_billing_view_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_settings_view_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_theme_preference
@@ -98,6 +101,31 @@ internal object BridgeFfi {
     fun confirmOrders() = memScoped {
         val status = alloc<RustCallStatus>()
         uniffi_snackpilot_cmp_bridge_fn_func_bridge_confirm_orders(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun appearanceViewJson(): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_appearance_view_json(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun setDarkPreset(id: String) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_dark_preset(
+            rustBuffer(id, status.ptr),
+            status.ptr,
+        )
+        checkStatus(status.ptr)
+    }
+
+    fun setLightPreset(id: String) = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_light_preset(
+            rustBuffer(id, status.ptr),
+            status.ptr,
+        )
         checkStatus(status.ptr)
     }
 
