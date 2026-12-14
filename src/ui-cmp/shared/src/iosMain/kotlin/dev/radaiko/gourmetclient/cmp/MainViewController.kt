@@ -22,5 +22,5 @@ fun MainViewController(): UIViewController {
         true,
     ).first() as String
     val bridge = createBridge("$documents/cmp")
-    return ComposeUIViewController { App(bridge = bridge, demoLogin = true) }
+    return ComposeUIViewController { App(bridge = bridge) }
 }

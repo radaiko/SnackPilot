@@ -26,6 +26,17 @@ in (`--archive` stays out of the framework; undefined symbols appear at app link
 `generic/platform=iOS Simulator` picks x86_64, which cannot link an arm64-only framework. The Rust
 archive therefore goes into the app's `OTHER_LDFLAGS`.
 
+## Screens
+
+| Screen | State |
+| --- | --- |
+| Kantine login (`04-ui-ux.md` §3.5) | ported; Maestro drives the cold start on iOS — empty-save alert, demo credentials, transition to the plan |
+| Menüs (`03-features/menus.md`) | ported; model-backed, tap toggles, action bar per §6.4 |
+| Automaten login (§3.6) | not ported |
+| Settings, Bestellungen, Abrechnung, notifications, appearance, updates | not ported |
+
+The login form's back affordance points at Settings and is inert until that screen exists.
+
 ## iOS — works end to end
 
 Builds, installs, launches, logs in, renders the plan, and accepts a tap. Verified on the leased
@@ -36,10 +47,10 @@ iPhone 17 simulator:
   `orders` → `billing_loaded` → `busy_off`), i.e. the network path works;
 - the screen shows Menüplan with 7 weekday chips from Mo 14, three Menüs at 6,00 € plus Suppe &
   Salat and allergens;
-- the Maestro flow `src/ui-cmp/maestro/ios-menus.yaml` passes: Menüplan visible, 6,00 € visible,
-  no action bar while nothing is pending, tap Wiener Schnitzel, then "Vorgemerkt" and
-  "Bestellen (1)" — the v1 rule from `03-features/menus.md` §6.4, with the label built by the
-  model's `fab_label` rather than re-derived in Kotlin.
+- the Maestro flow `src/ui-cmp/maestro/ios-menus.yaml` passes from a cold start: login screen with
+  the v1 copy, an empty save answering `Bitte Benutzername und Passwort eingeben`, typing
+  `demo` / `demo1234!`, the transition to Menüplan, no action bar while nothing is pending, then
+  the tap leaves "Vorgemerkt" and "Bestellen (1)" — the label is the model's `fab_label`.
 
 ### The defect that took the day
 

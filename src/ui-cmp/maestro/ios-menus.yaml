@@ -1,16 +1,28 @@
 appId: dev.radaiko.gourmetclient.cmp
 ---
-# The iOS half of the port's menus flow: launch, wait for the demo login to fill the plan, pick a
-# dish, and require the action bar to follow the v1 rule (hidden while nothing is pending,
-# labelled from the model's `fab_label`).
+# The port's iOS gate, from a cold start: the Kantine login form, the demo credentials that v1
+# uses for App Store review (zero network), then the menus screen the login unlocks.
 - launchApp:
-    clearState: false
+    clearState: true
 - tapOn:
     text: "Allow"
     optional: true
 - tapOn:
     text: "Don’t Allow"
     optional: true
+- assertVisible: "Kantine-Zugangsdaten"
+- assertVisible: "Benutzername eingeben"
+- assertVisible: "Passwort eingeben"
+- assertNotVisible: "Angemeldet als:.*"
+# An empty save answers with the v1 alert and does not leave the form.
+- tapOn: "Speichern"
+- assertVisible: "Bitte Benutzername und Passwort eingeben"
+- tapOn: "Benutzername eingeben"
+- inputText: "demo"
+- tapOn: "Passwort eingeben"
+- inputText: "demo1234!"
+- tapOn: "Speichern"
+# v1 goes straight from a successful login to the menus screen.
 - assertVisible: "Menüplan"
 - assertVisible:
     text: "6,00 €"

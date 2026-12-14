@@ -7,6 +7,8 @@ import bridgeffi.RustCallStatus
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_free
 import bridgeffi.ffi_snackpilot_cmp_bridge_rustbuffer_from_bytes
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login_view_json
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_logout
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_menus_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_menus
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day
@@ -51,6 +53,19 @@ internal object BridgeFfi {
         val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_menus_json(status.ptr)
         checkStatus(status.ptr)
         readString(buffer, status.ptr)
+    }
+
+    fun loginViewJson(): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_login_view_json(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun logout() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_logout(status.ptr)
+        checkStatus(status.ptr)
     }
 
     fun login(username: String, password: String) = memScoped {

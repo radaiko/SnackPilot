@@ -58,6 +58,33 @@ pub fn bridge_start(storage_dir: String) -> Result<(), BridgeError> {
         .map_err(|_| BridgeError::new("bridge is already initialised"))
 }
 
+/// What the Kantine login screen renders (`04-ui-ux.md` §3.5).
+#[derive(Debug, Serialize)]
+pub struct LoginView {
+    /// Gourmet status is `authenticated`.
+    pub authenticated: bool,
+    /// The signed-in user's name, empty when there is no session.
+    pub username: String,
+    /// The stored credentials, so the form re-opens filled in (§3.5 "pre-fill on mount").
+    pub saved_username: String,
+    pub saved_password: String,
+    pub demo_mode: bool,
+    pub busy: bool,
+    /// The model's failure copy, when the last attempt left one.
+    pub error_text: Option<String>,
+}
+
+#[uniffi::export]
+pub fn bridge_login_view_json() -> Result<String, BridgeError> {
+    Ok(global()?.login_view_json())
+}
+
+#[uniffi::export]
+pub fn bridge_logout() -> Result<(), BridgeError> {
+    global()?.logout();
+    Ok(())
+}
+
 #[uniffi::export]
 pub fn bridge_menus_json() -> Result<String, BridgeError> {
     Ok(global()?.menus_json())
@@ -152,6 +179,29 @@ impl Bridge {
 
     /// Log a user in. Magic demo credentials switch the core to demo mode, which is how the
     /// port gets real menu data without an account (demo-mode §1).
+    pub fn login_view_json(&self) -> String {
+        let state = self.model.state();
+        let (saved_username, saved_password) = self.model.saved_credentials(false);
+        let view = LoginView {
+            authenticated: state.gourmet_authenticated,
+            username: state
+                .user_info
+                .as_ref()
+                .map(|u| u.username.clone())
+                .unwrap_or_default(),
+            saved_username: saved_username.unwrap_or_default(),
+            saved_password: saved_password.unwrap_or_default(),
+            demo_mode: state.demo_mode,
+            busy: state.busy,
+            error_text: state.error_text.as_ref().map(|e| e.message.clone()),
+        };
+        serde_json::to_string(&view).expect("login view is serialisable")
+    }
+
+    pub fn logout(&self) {
+        self.model.gourmet_logout();
+    }
+
     pub fn login(&self, username: String, password: String) -> Result<(), BridgeError> {
         self.model
             .login(&username, &password)

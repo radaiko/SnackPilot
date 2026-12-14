@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import kotlinx.serialization.json.Json
 
@@ -15,6 +16,10 @@ interface AppBridge {
     fun login(username: String, password: String)
     fun refreshMenus()
     fun menusView(): MenusView
+    /** The Kantine login screen's state (`04-ui-ux.md` §3.5). */
+    fun loginView(): LoginView
+    /** Ends the Gourmet session but keeps the stored credentials (v1 parity). */
+    fun logout()
     fun selectDay(day: String)
     fun toggle(menuId: String, day: String)
     fun submit()

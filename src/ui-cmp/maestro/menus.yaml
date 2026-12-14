@@ -1,12 +1,25 @@
-# The port's Android gate: a real demo order, end to end, on a device.
+# The port's Android gate: cold start on the Kantine login form, the demo credentials v1 uses for
+# App Store review (zero network), then a real demo order on the menus screen.
 #
-# Demo mode is entered by the host (the login screen is not ported yet), so the flow starts on
-# the menu. It picks a *future* Monday — today is past the 09:00 cutoff, and the core rightly
-# refuses to order for it — then toggles a dish and submits.
+# The flow picks a *future* Monday — today is past the 09:00 cutoff, and the core rightly refuses
+# to order for it.
 appId: dev.radaiko.gourmetclient.cmp
 ---
 - launchApp:
     clearState: true
+- assertVisible: "Kantine-Zugangsdaten"
+# An empty save answers with the v1 alert.
+- tapOn:
+    id: "login-save"
+- assertVisible: "Bitte Benutzername und Passwort eingeben"
+- tapOn:
+    id: "login-username"
+- inputText: "demo"
+- tapOn:
+    id: "login-password"
+- inputText: "demo1234!"
+- tapOn:
+    id: "login-save"
 - assertVisible: "Menüplan"
 - assertVisible:
     id: "demo-badge"

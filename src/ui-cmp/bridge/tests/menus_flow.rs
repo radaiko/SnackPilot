@@ -113,3 +113,45 @@ fn toggling_an_unknown_dish_is_an_error_not_a_silent_no_op() {
         .expect_err("unknown id must fail");
     assert!(err.to_string().contains("does-not-exist"));
 }
+
+/// `04-ui-ux.md` §3.5: the form opens from stored credentials, a save writes them before the
+/// login is validated, and a successful session reports the user it belongs to.
+#[test]
+fn the_login_view_tracks_the_session_and_the_saved_pair() {
+    let (_dir, bridge) = bridge();
+
+    let fresh: serde_json::Value =
+        serde_json::from_str(&bridge.login_view_json()).expect("login view is JSON");
+    assert_eq!(fresh["authenticated"], false);
+    assert_eq!(fresh["saved_username"], "");
+    assert_eq!(fresh["saved_password"], "");
+
+    bridge
+        .login("demo".to_string(), "demo1234!".to_string())
+        .expect("demo login never fails");
+
+    let after: serde_json::Value =
+        serde_json::from_str(&bridge.login_view_json()).expect("login view is JSON");
+    assert_eq!(after["authenticated"], true);
+    assert_eq!(
+        after["username"], "Demo User",
+        "the screen shows the account's own name, not the typed username"
+    );
+    assert_eq!(after["demo_mode"], true);
+    assert_eq!(
+        after["saved_username"], "demo",
+        "the pair is persisted, so the form re-opens filled in"
+    );
+    assert_eq!(after["saved_password"], "demo1234!");
+    assert_eq!(after["error_text"], serde_json::Value::Null);
+
+    bridge.logout();
+
+    let out: serde_json::Value =
+        serde_json::from_str(&bridge.login_view_json()).expect("login view is JSON");
+    assert_eq!(out["authenticated"], false, "logout ends the session");
+    assert_eq!(
+        out["saved_username"], "demo",
+        "v1 keeps the credentials across a logout"
+    );
+}

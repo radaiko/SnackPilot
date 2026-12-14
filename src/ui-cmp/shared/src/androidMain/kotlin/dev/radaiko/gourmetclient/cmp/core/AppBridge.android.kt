@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 import uniffi.snackpilot_cmp_bridge.Bridge
 
@@ -16,6 +17,10 @@ internal class JnaBridgeAndroid(private val bridge: Bridge) : AppBridge {
     override fun refreshMenus() = bridge.refreshMenus()
 
     override fun menusView(): MenusView = bridgeJson.decodeFromString(bridge.menusJson())
+
+    override fun loginView(): LoginView = bridgeJson.decodeFromString(bridge.loginViewJson())
+
+    override fun logout() = bridge.logout()
 
     override fun selectDay(day: String) = bridge.selectDay(day)
 

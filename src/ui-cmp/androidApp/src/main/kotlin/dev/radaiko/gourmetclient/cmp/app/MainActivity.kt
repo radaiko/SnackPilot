@@ -18,8 +18,6 @@ import java.io.File
  *
  * `testTagsAsResourceId` exposes Compose test tags as resource ids so Maestro's `id:` selectors
  * resolve; without it the flows can only match on text.
- *
- * Demo login is on because the login screen is not ported yet — it goes away with that port.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +28,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(
                 bridge = bridge,
-                demoLogin = true,
                 modifier = Modifier
                     .fillMaxSize()
                     .testTag("app-root")

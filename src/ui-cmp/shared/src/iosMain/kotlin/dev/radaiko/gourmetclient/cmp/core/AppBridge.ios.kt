@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.core
 
+import dev.radaiko.gourmetclient.cmp.model.LoginView
 import dev.radaiko.gourmetclient.cmp.model.MenusView
 
 /**
@@ -20,6 +21,10 @@ internal object IosBridge : AppBridge {
     override fun refreshMenus() = BridgeFfi.refreshMenus()
 
     override fun menusView(): MenusView = bridgeJson.decodeFromString(BridgeFfi.menusJson())
+
+    override fun loginView(): LoginView = bridgeJson.decodeFromString(BridgeFfi.loginViewJson())
+
+    override fun logout() = BridgeFfi.logout()
 
     override fun selectDay(day: String) = BridgeFfi.selectDay(day)
 

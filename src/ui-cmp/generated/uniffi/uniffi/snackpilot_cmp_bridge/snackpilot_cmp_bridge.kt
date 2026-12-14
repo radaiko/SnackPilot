@@ -730,6 +730,28 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -757,6 +779,10 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_login(`ptr`: Pointer,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_login_view_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_logout(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_menus_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_pending_ids_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -768,6 +794,24 @@ internal interface UniffiLib : Library {
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_submit(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_toggle(`ptr`: Pointer,`menuId`: RustBuffer.ByValue,`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_login(`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_login_view_json(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_logout(uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_menus_json(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_menus(uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day(`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_start(`storageDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit(uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_toggle(`menuId`: RustBuffer.ByValue,`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun ffi_snackpilot_cmp_bridge_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -881,7 +925,29 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_snackpilot_cmp_bridge_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_login(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_login_view_json(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_logout(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_menus_json(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_refresh_menus(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_select_day(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_start(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_submit(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_toggle(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_login(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_login_view_json(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_logout(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_menus_json(
     ): Short
@@ -914,7 +980,40 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
-    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_login() != 14202.toShort()) {
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_login() != 10966.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_login_view_json() != 49811.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_logout() != 8639.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_menus_json() != 45921.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_refresh_menus() != 39462.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_select_day() != 11757.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_start() != 28087.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_submit() != 21077.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_toggle() != 59865.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_login() != 23939.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_login_view_json() != 32493.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_logout() != 28227.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_menus_json() != 57319.toShort()) {
@@ -1211,11 +1310,15 @@ private class JavaLangRefCleanable(
  */
 public interface BridgeInterface {
     
+    fun `login`(`username`: kotlin.String, `password`: kotlin.String)
+    
     /**
      * Log a user in. Magic demo credentials switch the core to demo mode, which is how the
      * port gets real menu data without an account (demo-mode §1).
      */
-    fun `login`(`username`: kotlin.String, `password`: kotlin.String)
+    fun `loginViewJson`(): kotlin.String
+    
+    fun `logout`()
     
     fun `menusJson`(): kotlin.String
     
@@ -1337,16 +1440,39 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
     }
 
     
-    /**
-     * Log a user in. Magic demo credentials switch the core to demo mode, which is how the
-     * port gets real menu data without an account (demo-mode §1).
-     */
     @Throws(BridgeException::class)override fun `login`(`username`: kotlin.String, `password`: kotlin.String)
         = 
     callWithPointer {
     uniffiRustCallWithError(BridgeException) { _status ->
     UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_login(
         it, FfiConverterString.lower(`username`),FfiConverterString.lower(`password`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Log a user in. Magic demo credentials switch the core to demo mode, which is how the
+     * port gets real menu data without an account (demo-mode §1).
+     */override fun `loginViewJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_login_view_json(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `logout`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_logout(
+        it, _status)
 }
     }
     
@@ -1531,4 +1657,91 @@ public object FfiConverterTypeBridgeError : FfiConverterRustBuffer<BridgeExcepti
     }
 
 }
+    @Throws(BridgeException::class) fun `bridgeLogin`(`username`: kotlin.String, `password`: kotlin.String)
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login(
+        FfiConverterString.lower(`username`),FfiConverterString.lower(`password`),_status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeLoginViewJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_login_view_json(
+        _status)
+}
+    )
+    }
+    
+
+    @Throws(BridgeException::class) fun `bridgeLogout`()
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_logout(
+        _status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeMenusJson`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_menus_json(
+        _status)
+}
+    )
+    }
+    
+
+    @Throws(BridgeException::class) fun `bridgeRefreshMenus`()
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_menus(
+        _status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeSelectDay`(`day`: kotlin.String)
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day(
+        FfiConverterString.lower(`day`),_status)
+}
+    
+    
+
+        /**
+         * Start the process-wide bridge. Calling it twice is an error rather than a silent reset, so a
+         * host cannot lose the previous instance's state by accident.
+         */
+    @Throws(BridgeException::class) fun `bridgeStart`(`storageDir`: kotlin.String)
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_start(
+        FfiConverterString.lower(`storageDir`),_status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeSubmit`()
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit(
+        _status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeToggle`(`menuId`: kotlin.String, `day`: kotlin.String)
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_toggle(
+        FfiConverterString.lower(`menuId`),FfiConverterString.lower(`day`),_status)
+}
+    
+    
+
 
