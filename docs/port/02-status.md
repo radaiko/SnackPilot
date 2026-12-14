@@ -4,9 +4,9 @@
 
 | Target | State |
 | --- | --- |
-| Rust bridge (`src/ui-cmp/bridge`) | green — 3 integration tests drive demo login → menus → toggle → submit offline |
-| Desktop (Compose/JVM) | green — `:shared:desktopTest`, 6 tests, golden render of the menus screen from live model data |
-| iOS (Kotlin/Native + Swift host) | builds, installs, launches; bridge construction and model state initialisation work over the C ABI; **crashes inside `login`** |
+| Rust bridge (`src/ui-cmp/bridge`) | green — 25 tests over login, menus, orders, billing, settings, appearance, automaten login, notifications |
+| Desktop (Compose/JVM) | green — `:shared:desktopTest`, 49 tests over all nine screens |
+| iOS (Kotlin/Native + Swift host) | build, install, launch green; Maestro flow 65 steps from cold start through every screen |
 | Android | module and Maestro flow written, APK not built — see below |
 
 ## iOS
@@ -80,7 +80,9 @@ onto the VM. A spike-sized tree uploads fine; a repository-sized one does not.
 
 ## Not done
 
-- Real (non-demo) login screen in Compose; the port still logs in with the demo account.
-- `FakePlatform` in the bridge: credentials, notifications, location and the rest of the platform
-  surface still come from the model's fake, not from Kotlin.
-- Only the menus screen is ported; the remaining screens are still gpui.
+- `FakePlatform` in the bridge: credentials, notifications, location, permission prompts and the
+  mail composer still come from the model's fake, not from the host. The screens work against it;
+  a real device would need the platform trait implemented on each host.
+- Android build and on-device validation (see above).
+- The final swap: the shipping gpui app in `src/ui`, the bundle/package id and the generated
+  projects are untouched.
