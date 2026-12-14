@@ -35,7 +35,7 @@ iPhone 17 simulator:
 - the demo login runs its full flow (`busy` → `gourmet_logged_in` → `demo_ventopay` → `menus` →
   `orders` → `billing_loaded` → `busy_off`), i.e. the network path works;
 - the screen shows Menüplan with 7 weekday chips from Mo 14, three Menüs at 6,00 € plus Suppe &
-  Salat, allergens, and "Keine Auswahl";
+  Salat and allergens;
 - the Maestro flow `src/ui-cmp/maestro/ios-menus.yaml` passes: Menüplan visible, 6,00 € visible,
   no action bar while nothing is pending, tap Wiener Schnitzel, then "Vorgemerkt" and
   "Bestellen (1)" — the v1 rule from `03-features/menus.md` §6.4, with the label built by the
