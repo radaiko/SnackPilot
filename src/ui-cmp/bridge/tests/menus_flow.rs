@@ -155,3 +155,39 @@ fn the_login_view_tracks_the_session_and_the_saved_pair() {
         "v1 keeps the credentials across a logout"
     );
 }
+
+/// `04-ui-ux.md` §3.2: the Bestellungen tab renders the core's split, and the confirm banner's
+/// text comes from the model rather than from Kotlin.
+///
+/// The fake platform serves no orders, so this pins the *shape* — both lists always present, no
+/// banner without unconfirmed orders, nothing marked as cancelling. Cards themselves are covered
+/// by the model's own order tests and by the device flow.
+#[test]
+fn the_orders_view_publishes_the_split_and_the_banner() {
+    let (_dir, bridge) = bridge();
+
+    bridge
+        .login("demo".to_string(), "demo1234!".to_string())
+        .expect("demo login never fails");
+    bridge.model_refresh_orders();
+
+    let orders: serde_json::Value =
+        serde_json::from_str(&bridge.orders_view_json()).expect("orders view is JSON");
+    assert_eq!(orders["authenticated"], true);
+    assert_eq!(orders["loading"], false);
+    assert_eq!(orders["error"], serde_json::Value::Null);
+    assert_eq!(orders["cancelling"], serde_json::Value::Null);
+    assert!(
+        orders["upcoming"].as_array().is_some() && orders["past"].as_array().is_some(),
+        "both segments are always published"
+    );
+    assert_eq!(
+        orders["unconfirmed_banner"],
+        serde_json::Value::Null,
+        "no unconfirmed orders, no banner"
+    );
+
+    // Both actions are callable with an empty split and must stay quiet rather than panic.
+    bridge.model_confirm_orders();
+    bridge.model_cancel_order("missing-position");
+}

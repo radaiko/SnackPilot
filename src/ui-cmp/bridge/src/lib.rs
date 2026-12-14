@@ -144,6 +144,12 @@ pub fn bridge_orders_view_json() -> Result<String, BridgeError> {
 }
 
 #[uniffi::export]
+pub fn bridge_refresh_orders() -> Result<(), BridgeError> {
+    global()?.model_refresh_orders();
+    Ok(())
+}
+
+#[uniffi::export]
 pub fn bridge_confirm_orders() -> Result<(), BridgeError> {
     global()?.model_confirm_orders();
     Ok(())
@@ -265,6 +271,10 @@ impl Bridge {
             cancelling: state.cancelling_id.clone(),
         };
         serde_json::to_string(&view).expect("orders view is serialisable")
+    }
+
+    pub fn model_refresh_orders(&self) {
+        self.model.refresh_orders();
     }
 
     pub fn model_confirm_orders(&self) {
