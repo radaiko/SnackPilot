@@ -300,8 +300,9 @@ typealias GeofenceIsMonitoringFn = @convention(c) () -> UInt8
 typealias BackgroundSyncFn = @convention(c) () -> UInt8
 typealias OpenEmailFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> UInt8
 typealias OpenAppSettingsFn = @convention(c) () -> UInt8
+typealias TrackFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>) -> UInt8
 
-/// Layout must match `IosHostTable` in `bridge/src/lib.rs`: u32 size, then ten function
+/// Layout must match `IosHostTable` in `bridge/src/lib.rs`: u32 size, then thirteen function
 /// pointers (4 bytes of padding after size on 64-bit).
 struct IosHostTable {
     var size: UInt32
@@ -318,6 +319,7 @@ struct IosHostTable {
     var backgroundSync: BackgroundSyncFn?
     var openEmail: OpenEmailFn?
     var openAppSettings: OpenAppSettingsFn?
+    var track: TrackFn?
 }
 
 private func cKeychainGet(_ keyPtr: UnsafePointer<CChar>,
