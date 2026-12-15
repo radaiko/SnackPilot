@@ -7,7 +7,7 @@
 | Rust bridge (`src/ui-cmp/bridge`) | green — 25 tests over login, menus, orders, billing, settings, appearance, automaten login, notifications |
 | Desktop (Compose/JVM) | green — `:shared:desktopTest`, 49 tests over all nine screens |
 | iOS (Kotlin/Native + Swift host) | build, install, launch green; Maestro flow 68 steps from a clean Keychain through every screen, including the real CoreLocation flow |
-| Android (Kotlin/JVM + JNI bridge) | build, install, launch green on VM 114 emulator `ci34` (Android 14 x86_64); Maestro flow 22/22 on `2c29f75`; full flow `maestro/full.yaml` 40/40 on `707711e` (APK of `eb376d9`); credentials in Android Keystore since `f960c2d` — login then force-stop + relaunch restores the Menüplan on the emulator; manual check of menus, orders, billing, settings and notifications passed |
+| Android (Kotlin/JVM + JNI bridge) | build, install, launch green on VM 114 emulator `ci34` (Android 14 x86_64); Maestro flow 22/22 on `2c29f75`; full flow `maestro/full.yaml` green at `ae68b97` including real Play Services location/geofence (saved company location + remove action); credentials in Android Keystore since `f960c2d` — login then force-stop + relaunch restores the Menüplan on the emulator; manual check of menus, orders, billing, settings and notifications passed |
 
 ## iOS
 
@@ -38,7 +38,7 @@ archive therefore goes into the app's `OTHER_LDFLAGS`.
 | Automaten login (§3.6) | ported on the Kantine form's layout: title, subtitle, fixed session line and success copy are v1's; backed by the Ventopay model methods |
 | Einstellungen (§3.4) | ported; four rows with model-built hints, Darstellung, Datenschutz dialog with v1's exact copy |
 | Darstellung (`01-screen-map.md` §7) | ported from the shipping app, not the RN accent screen: theme row, both preset lists, and the app paints the resolved model palette |
-| Benachrichtigungen (§3.8) | ported: reminder switch + 12 time chips, location set/remove, log's three states with send/discard, model alerts as dialogs. Android background hint is gated on `isAndroidPlatform()`. Location flow runs on the fake platform's fix (`set_location_fix`), and opening system settings is still inert. Updates is dropped in v2. |
+| Benachrichtigungen (§3.8) | ported: reminder switch + 12 time chips, location set/remove, log's three states with send/discard, model alerts as dialogs. Android background hint is gated on `isAndroidPlatform()`. Location uses real CoreLocation on iOS (simulator: Always + seeded fix, saved location, geofence armed/remove shown) and real Play Services on Android (emulator: seeded fix, saved company location, geofence armed, remove shown). Opening system settings uses the host URL callback on iOS; Android remains inert. Updates is dropped in v2. |
 
 The login form's back affordance returns to Einstellungen when pushed from it, and is inert at the app root.
 
@@ -84,26 +84,34 @@ the platform.
 
 ## Android
 
-Blocked on transport: `android_push_chunk` carries base64 inside the tool call, and the tree that
-has to travel (`src/core` + `src/ui/model` + `src/ui-cmp`, ~319 kB gzipped) is far too large for
-that. Options: push `feat/cmp-port` and build with `android_build(ref)`, or have ops copy the tree
-onto the VM. A spike-sized tree uploads fine; a repository-sized one does not.
+Snapshot transfer and nested builds are in place via ops's authenticated helper
+(`--subdir src/ui-cmp`). Location/geofence now uses Play Services
+(`com.google.android.gms:play-services-location:21.3.0`, approved by the owner): the host asks
+for fine then background location, fetches a high-accuracy fix through
+FusedLocationProviderClient, registers the 500 m geofence and a receiver forwards enter/exit to
+the model's bridge event. The receiver has no bridge in a fresh headless process, so an event
+that starts the process is currently dropped (the shipping app runs headless background checks
+for that case).
 
 ## Not done
 
-- `FakePlatform` in the bridge: **Android** credentials and notifications are now real
+- `FakePlatform` in the bridge: **Android** credentials, notifications and location are real
   (`HostPlatform`: Keystore-backed credential slots, notification channels/alarm/permission
-  mirroring the shipping service; capabilities.notifications true). Location, geofence, app icon,
-  mail composer and capabilities.geofence still come from the fake. **iOS** has a size-checked C
-  host table (`HostBridge.swift`): Keychain credentials (service `app:no-auth`), notification
-  authorisation through `UNUserNotificationCenter`, and CoreLocation permission, one-shot fix,
-  company geofence and enter/exit callback. Background scheduling, app icon, mail composer and
-  analytics still come from the fake.
+  mirroring the shipping service, Play Services location/geofence; capabilities.notifications
+  true). App icon, mail composer, app settings, track and capabilities.geofence still come from
+  the fake on Android. **iOS** has a size-checked C host table (`HostBridge.swift`): Keychain
+  credentials (service `app:no-auth`), notification authorisation through
+  `UNUserNotificationCenter`, CoreLocation permission, one-shot fix, company geofence and
+  enter/exit callback, BGTaskScheduler background refresh, mailto composition and the
+  app-settings URL. App icon and analytics still come from the fake on iOS.
 - Android: punch-hole / cutout geometry (the emulator has no hole punch; the safeDrawing +
   `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` path is only structurally in place) and other emulator
   configurations.
 - Credential persistence: Android is done (verified on the emulator: login → force-stop →
   relaunch → Menüplan); iOS is done through the Keychain callback (verified on the simulator:
   relaunch restores the session and the flow's sign-out/login round trip passes).
+- Platform validation gaps: geofence enter/exit delivery on physical devices (emulators/simulator
+  only exercise registration), Android notification/background sync parity, iOS app icon and
+  analytics, and live-network login/flows (all demo flows are offline).
 - The final swap: the shipping gpui app in `src/ui`, the bundle/package id and the generated
   projects are untouched.
