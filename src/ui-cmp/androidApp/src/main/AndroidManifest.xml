@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:label="SnackPilot (CMP)"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SnackPilotCmp">
         <activity
             android:name=".MainActivity"
             android:exported="true"

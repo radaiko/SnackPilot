@@ -7,12 +7,14 @@ plugins {
 // The Rust bridge has to be cross-compiled before the APK can hold it. `android_build_source`
 // runs plain Gradle with no Rust step, so the step lives here — this is the one build-script
 // change the port needs, and it only affects this new module.
-val coreJniLibs = layout.buildDirectory.dir("coreJniLibs")
+// A plain java.io.File, not a Provider: AGP 9 rejects Provider instances in sourceSets.
+val coreJniLibs = layout.projectDirectory.dir("build/coreJniLibs").asFile
 
 val buildBridgeSo by tasks.registering(Exec::class) {
     group = "build"
     description = "Cross-compile snackpilot-cmp-bridge into jniLibs for the emulator and ARM devices."
-    val outDir = coreJniLibs.get().asFile
+    val outDir = coreJniLibs
+    outputs.dir(coreJniLibs)
     workingDir = project.file("../bridge")
     doFirst {
         outDir.mkdirs()

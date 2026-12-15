@@ -1,0 +1,6 @@
+<resources>
+    <!-- Compose paints its own surfaces and applies the system-bar insets; the platform theme
+         must not add a decor ActionBar (it showed a redundant "SnackPilot (CMP)" strip above
+         every screen on Android). -->
+    <style name="Theme.SnackPilotCmp" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
