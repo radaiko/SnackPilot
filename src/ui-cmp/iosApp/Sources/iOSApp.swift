@@ -3,6 +3,11 @@ import Shared
 
 @main
 struct SnackPilotApp: App {
+    init() {
+        // Keychain + notification host services, before the Compose controller starts the bridge.
+        IosHostBridge.register()
+    }
+
     var body: some Scene {
         WindowGroup {
             ComposeHost()

@@ -9,8 +9,10 @@
 //! same bytes on both platforms. Serialization stays in Rust.
 
 use std::collections::HashMap;
+use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::OnceLock;
 
 use serde::Serialize;
 use snackpilot_core::domain::MenuItem;
@@ -52,6 +54,158 @@ pub trait HostPlatform: Send + Sync {
 
     /// Ask for notification permission when needed and report the standing grant.
     fn request_notification_permission(&self) -> Result<bool, BridgeError>;
+}
+
+/// Function table the iOS host registers at launch (Swift `HostBridge.swift`), the same shape as
+/// the shipping app's shim table: plain C function pointers, mirrored by `#[repr(C)]` on both
+/// sides. `keychain_get` writes a `strdup`'d UTF-8 value through `out` and returns 1 on a hit, 0
+/// when absent, 2 on failure; the caller frees it. `notify` follows the Android wire kinds
+/// (0 FireNow, 1 ScheduleAt, 2 CancelPending). `request_permission` asks and answers the standing
+/// grant as 1/0.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct IosHostTable {
+    pub size: u32,
+    pub keychain_get: Option<extern "C" fn(*const c_char, *mut *mut c_char) -> u8>,
+    pub keychain_set: Option<extern "C" fn(*const c_char, *const c_char) -> u8>,
+    pub keychain_delete: Option<extern "C" fn(*const c_char) -> u8>,
+    pub notify: Option<
+        extern "C" fn(
+            i32,
+            *const c_char,
+            *const c_char,
+            *const c_char,
+            *const c_char,
+            i64,
+            *const c_char,
+        ) -> u8,
+    >,
+    pub request_permission: Option<extern "C" fn() -> u8>,
+}
+
+const IOS_HOST_TABLE_SIZE: u32 = 6;
+
+static IOS_HOST: OnceLock<IosHostTable> = OnceLock::new();
+
+extern "C" {
+    fn free(ptr: *mut c_void);
+}
+
+/// Register the iOS host services. Size-checked like the shipping table so a mismatched header
+/// fails loudly instead of calling a garbage pointer. Must run before `bridge_start`.
+#[unsafe(no_mangle)]
+pub extern "C" fn snackpilot_cmp_ios_register_host(table: *const IosHostTable) -> u8 {
+    if table.is_null() {
+        return 0;
+    }
+    let table = unsafe { *table };
+    if table.size != IOS_HOST_TABLE_SIZE
+        || table.keychain_get.is_none()
+        || table.keychain_set.is_none()
+        || table.keychain_delete.is_none()
+        || table.notify.is_none()
+        || table.request_permission.is_none()
+    {
+        return 0;
+    }
+    IOS_HOST.set(table).is_ok() as u8
+}
+
+struct IosHostPlatform(IosHostTable);
+
+fn cstr(value: &str) -> Result<CString, BridgeError> {
+    CString::new(value).map_err(|e| BridgeError::new(e.to_string()))
+}
+
+impl HostPlatform for IosHostPlatform {
+    fn get_credential(&self, key: String) -> Result<Option<String>, BridgeError> {
+        let get = self
+            .0
+            .keychain_get
+            .ok_or_else(|| BridgeError::new("no keychain_get"))?;
+        let key = cstr(&key)?;
+        let mut out: *mut c_char = std::ptr::null_mut();
+        let code = get(key.as_ptr(), &mut out);
+        if code == 0 {
+            return Ok(None);
+        }
+        if code != 1 || out.is_null() {
+            return Err(BridgeError::new("keychain get failed"));
+        }
+        let value = unsafe { CStr::from_ptr(out) }
+            .to_str()
+            .map(|s| s.to_string());
+        unsafe { free(out as *mut c_void) };
+        value.map(Some).map_err(|e| BridgeError::new(e.to_string()))
+    }
+
+    fn save_credential(&self, key: String, value: String) -> Result<(), BridgeError> {
+        let set = self
+            .0
+            .keychain_set
+            .ok_or_else(|| BridgeError::new("no keychain_set"))?;
+        let key = cstr(&key)?;
+        let value = cstr(&value)?;
+        if set(key.as_ptr(), value.as_ptr()) == 0 {
+            return Err(BridgeError::new("keychain set failed"));
+        }
+        Ok(())
+    }
+
+    fn clear_credential(&self, key: String) -> Result<(), BridgeError> {
+        let delete = self
+            .0
+            .keychain_delete
+            .ok_or_else(|| BridgeError::new("no keychain_delete"))?;
+        let key = cstr(&key)?;
+        if delete(key.as_ptr()) == 0 {
+            return Err(BridgeError::new("keychain delete failed"));
+        }
+        Ok(())
+    }
+
+    fn notify(
+        &self,
+        kind: u8,
+        id: String,
+        title: String,
+        body: String,
+        channel_id: String,
+        fire_at_epoch_ms: i64,
+        screen: String,
+    ) -> Result<(), BridgeError> {
+        let notify = self.0.notify.ok_or_else(|| BridgeError::new("no notify"))?;
+        let id = cstr(&id)?;
+        let title = cstr(&title)?;
+        let body = cstr(&body)?;
+        let channel = cstr(&channel_id)?;
+        let screen = cstr(&screen)?;
+        if notify(
+            i32::from(kind),
+            id.as_ptr(),
+            title.as_ptr(),
+            body.as_ptr(),
+            channel.as_ptr(),
+            fire_at_epoch_ms,
+            screen.as_ptr(),
+        ) == 0
+        {
+            return Err(BridgeError::new("notify failed"));
+        }
+        Ok(())
+    }
+
+    fn supports_notifications(&self) -> bool {
+        true
+    }
+
+    fn request_notification_permission(&self) -> Result<bool, BridgeError> {
+        let request = self
+            .0
+            .request_permission
+            .ok_or_else(|| BridgeError::new("no request_permission"))?;
+        Ok(request() != 0)
+    }
 }
 
 /// The model's `Platform` with credentials and notifications backed by the host and everything
@@ -404,7 +558,12 @@ fn global() -> Result<Arc<Bridge>, BridgeError> {
 /// host cannot lose the previous instance's state by accident.
 #[uniffi::export]
 pub fn bridge_start(storage_dir: String) -> Result<(), BridgeError> {
-    let bridge = Bridge::new(storage_dir)?;
+    let bridge = match IOS_HOST.get() {
+        Some(table) => {
+            Bridge::new_with_credentials(storage_dir, Arc::new(IosHostPlatform(*table)))?
+        }
+        None => Bridge::new(storage_dir)?,
+    };
     GLOBAL
         .set(bridge)
         .map_err(|_| BridgeError::new("bridge is already initialised"))
