@@ -6,7 +6,7 @@
 | --- | --- |
 | Rust bridge (`src/ui-cmp/bridge`) | green — 25 tests over login, menus, orders, billing, settings, appearance, automaten login, notifications |
 | Desktop (Compose/JVM) | green — `:shared:desktopTest`, 49 tests over all nine screens |
-| iOS (Kotlin/Native + Swift host) | build, install, launch green; Maestro flow 72 steps through every screen, including a run that starts restored from the Keychain |
+| iOS (Kotlin/Native + Swift host) | build, install, launch green; Maestro flow 68 steps from a clean Keychain through every screen, including the real CoreLocation flow |
 | Android (Kotlin/JVM + JNI bridge) | build, install, launch green on VM 114 emulator `ci34` (Android 14 x86_64); Maestro flow 22/22 on `2c29f75`; full flow `maestro/full.yaml` 40/40 on `707711e` (APK of `eb376d9`); credentials in Android Keystore since `f960c2d` — login then force-stop + relaunch restores the Menüplan on the emulator; manual check of menus, orders, billing, settings and notifications passed |
 
 ## iOS
@@ -56,11 +56,12 @@ iPhone 17 simulator:
   the v1 copy, an empty save answering `Bitte Benutzername und Passwort eingeben`, typing
   `demo` / `demo1234!`, the transition to Menüplan, no action bar while nothing is pending, then
   the tap leaves "Vorgemerkt" and "Bestellen (1)" — the label is the model's `fab_label`.
-- the same flow passes on a simulator whose Keychain still holds the previous run's credentials:
-  the app auto-logs-in on launch, the flow signs out through Einstellungen → Kantine-Zugangsdaten,
-  the form comes back with the v1 prefilled credentials, logs in from the pushed screen and returns
-  to Menüplan. That covers the Keychain callback, the logout-keeps-credentials rule and the
-  notification permission callback registered before Compose starts.
+- the flow's company-location step runs through real CoreLocation on a simulator granted
+  `location-always` with a seeded fix: the model's permission check, one-shot fix, saved company
+  location and geofence call all run; region monitoring itself is device-only, so either the
+  "Gespeichert" or "nicht aktiv" alert is accepted. The flow starts from a clean Keychain
+  (`simctl keychain reset` in the bootstrap shim); Keychain restore across relaunch was verified
+  separately with the 72-step run and the Android emulator equivalent.
 - simulator builds are ad-hoc signed (`CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]=YES`,
   identity `-`). Without it `SecItemAdd` fails with errSecMissingEntitlement and the model's
   persist-before-validate login fails; no entitlements file is needed.
@@ -94,9 +95,10 @@ onto the VM. A spike-sized tree uploads fine; a repository-sized one does not.
   (`HostPlatform`: Keystore-backed credential slots, notification channels/alarm/permission
   mirroring the shipping service; capabilities.notifications true). Location, geofence, app icon,
   mail composer and capabilities.geofence still come from the fake. **iOS** has a size-checked C
-  host table (`HostBridge.swift`): Keychain credentials (service `app:no-auth`) and notification
-  authorisation through `UNUserNotificationCenter`; location, geofence, scheduling delivery and
-  the remaining services still come from the fake.
+  host table (`HostBridge.swift`): Keychain credentials (service `app:no-auth`), notification
+  authorisation through `UNUserNotificationCenter`, and CoreLocation permission, one-shot fix,
+  company geofence and enter/exit callback. Background scheduling, app icon, mail composer and
+  analytics still come from the fake.
 - Android: punch-hole / cutout geometry (the emulator has no hole punch; the safeDrawing +
   `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` path is only structurally in place) and other emulator
   configurations.
