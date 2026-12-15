@@ -124,6 +124,17 @@ impl snackpilot_cmp_bridge::HostPlatform for SharedStore {
     fn is_geofence_monitoring(&self) -> Result<bool, snackpilot_cmp_bridge::BridgeError> {
         Ok(false)
     }
+    fn compose_email(
+        &self,
+        _to: String,
+        _subject: String,
+        _body: String,
+    ) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
+        Ok(())
+    }
+    fn open_app_settings(&self) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
+        Ok(())
+    }
 }
 
 #[test]

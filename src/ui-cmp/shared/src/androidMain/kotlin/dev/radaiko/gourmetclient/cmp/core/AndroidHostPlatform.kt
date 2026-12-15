@@ -11,6 +11,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
+import android.net.Uri
 import android.os.Build
 import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
@@ -217,6 +219,27 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
     }
 
     override fun isGeofenceMonitoring(): Boolean = geofenceActive
+
+    // ---- system (REQ-PLT-05) ----
+
+    override fun composeEmail(to: String, subject: String, body: String) {
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:")
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        app.startActivity(intent)
+    }
+
+    override fun openAppSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", app.packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        app.startActivity(intent)
+    }
 
     // ---- notifications ----
 

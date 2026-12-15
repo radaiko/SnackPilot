@@ -687,7 +687,13 @@ internal interface UniffiCallbackInterfaceHostPlatformMethod9 : com.sun.jna.Call
 internal interface UniffiCallbackInterfaceHostPlatformMethod10 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
 }
-@Structure.FieldOrder("getCredential", "saveCredential", "clearCredential", "notify", "supportsNotifications", "requestNotificationPermission", "requestLocationAuthorisation", "currentLocation", "startGeofence", "stopGeofence", "isGeofenceMonitoring", "uniffiFree")
+internal interface UniffiCallbackInterfaceHostPlatformMethod11 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`to`: RustBuffer.ByValue,`subject`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHostPlatformMethod12 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("getCredential", "saveCredential", "clearCredential", "notify", "supportsNotifications", "requestNotificationPermission", "requestLocationAuthorisation", "currentLocation", "startGeofence", "stopGeofence", "isGeofenceMonitoring", "composeEmail", "openAppSettings", "uniffiFree")
 internal open class UniffiVTableCallbackInterfaceHostPlatform(
     @JvmField internal var `getCredential`: UniffiCallbackInterfaceHostPlatformMethod0? = null,
     @JvmField internal var `saveCredential`: UniffiCallbackInterfaceHostPlatformMethod1? = null,
@@ -700,6 +706,8 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
     @JvmField internal var `startGeofence`: UniffiCallbackInterfaceHostPlatformMethod8? = null,
     @JvmField internal var `stopGeofence`: UniffiCallbackInterfaceHostPlatformMethod9? = null,
     @JvmField internal var `isGeofenceMonitoring`: UniffiCallbackInterfaceHostPlatformMethod10? = null,
+    @JvmField internal var `composeEmail`: UniffiCallbackInterfaceHostPlatformMethod11? = null,
+    @JvmField internal var `openAppSettings`: UniffiCallbackInterfaceHostPlatformMethod12? = null,
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
 ) : Structure() {
     class UniffiByValue(
@@ -714,8 +722,10 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
         `startGeofence`: UniffiCallbackInterfaceHostPlatformMethod8? = null,
         `stopGeofence`: UniffiCallbackInterfaceHostPlatformMethod9? = null,
         `isGeofenceMonitoring`: UniffiCallbackInterfaceHostPlatformMethod10? = null,
+        `composeEmail`: UniffiCallbackInterfaceHostPlatformMethod11? = null,
+        `openAppSettings`: UniffiCallbackInterfaceHostPlatformMethod12? = null,
         `uniffiFree`: UniffiCallbackInterfaceFree? = null,
-    ): UniffiVTableCallbackInterfaceHostPlatform(`getCredential`,`saveCredential`,`clearCredential`,`notify`,`supportsNotifications`,`requestNotificationPermission`,`requestLocationAuthorisation`,`currentLocation`,`startGeofence`,`stopGeofence`,`isGeofenceMonitoring`,`uniffiFree`,), Structure.ByValue
+    ): UniffiVTableCallbackInterfaceHostPlatform(`getCredential`,`saveCredential`,`clearCredential`,`notify`,`supportsNotifications`,`requestNotificationPermission`,`requestLocationAuthorisation`,`currentLocation`,`startGeofence`,`stopGeofence`,`isGeofenceMonitoring`,`composeEmail`,`openAppSettings`,`uniffiFree`,), Structure.ByValue
 
    internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceHostPlatform) {
         `getCredential` = other.`getCredential`
@@ -729,10 +739,16 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
         `startGeofence` = other.`startGeofence`
         `stopGeofence` = other.`stopGeofence`
         `isGeofenceMonitoring` = other.`isGeofenceMonitoring`
+        `composeEmail` = other.`composeEmail`
+        `openAppSettings` = other.`openAppSettings`
         `uniffiFree` = other.`uniffiFree`
     }
 
 }
+
+
+
+
 
 
 
@@ -1112,6 +1128,10 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_is_geofence_monitoring(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_compose_email(`ptr`: Pointer,`to`: RustBuffer.ByValue,`subject`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_open_app_settings(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_activate_log(`hours`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_appearance_view_json(uniffi_out_err: UniffiRustCallStatus, 
@@ -1480,6 +1500,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_is_geofence_monitoring(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_compose_email(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_open_app_settings(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new_with_credentials(
@@ -1766,6 +1790,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_is_geofence_monitoring() != 11333.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_compose_email() != 28624.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_open_app_settings() != 37828.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new() != 42103.toShort()) {
@@ -3076,6 +3106,16 @@ public interface HostPlatform {
     
     fun `isGeofenceMonitoring`(): kotlin.Boolean
     
+    /**
+     * Open the system mail composer; Android opens a `mailto:` activity.
+     */
+    fun `composeEmail`(`to`: kotlin.String, `subject`: kotlin.String, `body`: kotlin.String)
+    
+    /**
+     * Open the app's system settings page.
+     */
+    fun `openAppSettings`()
+    
     companion object
 }
 
@@ -3322,6 +3362,36 @@ open class HostPlatformImpl: Disposable, AutoCloseable, HostPlatform {
     
 
     
+    /**
+     * Open the system mail composer; Android opens a `mailto:` activity.
+     */
+    @Throws(BridgeException::class)override fun `composeEmail`(`to`: kotlin.String, `subject`: kotlin.String, `body`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_compose_email(
+        it, FfiConverterString.lower(`to`),FfiConverterString.lower(`subject`),FfiConverterString.lower(`body`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Open the app's system settings page.
+     */
+    @Throws(BridgeException::class)override fun `openAppSettings`()
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_open_app_settings(
+        it, _status)
+}
+    }
+    
+    
+
+    
 
     
     
@@ -3548,6 +3618,41 @@ internal object uniffiCallbackInterfaceHostPlatform {
             )
         }
     }
+    internal object `composeEmail`: UniffiCallbackInterfaceHostPlatformMethod11 {
+        override fun callback(`uniffiHandle`: Long,`to`: RustBuffer.ByValue,`subject`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`composeEmail`(
+                    FfiConverterString.lift(`to`),
+                    FfiConverterString.lift(`subject`),
+                    FfiConverterString.lift(`body`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
+    internal object `openAppSettings`: UniffiCallbackInterfaceHostPlatformMethod12 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`openAppSettings`(
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
 
     internal object uniffiFree: UniffiCallbackInterfaceFree {
         override fun callback(handle: Long) {
@@ -3567,6 +3672,8 @@ internal object uniffiCallbackInterfaceHostPlatform {
         `startGeofence`,
         `stopGeofence`,
         `isGeofenceMonitoring`,
+        `composeEmail`,
+        `openAppSettings`,
         uniffiFree,
     )
 

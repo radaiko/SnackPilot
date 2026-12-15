@@ -68,6 +68,10 @@ pub trait HostPlatform: Send + Sync {
     ) -> Result<bool, BridgeError>;
     fn stop_geofence(&self) -> Result<(), BridgeError>;
     fn is_geofence_monitoring(&self) -> Result<bool, BridgeError>;
+    /// Open the system mail composer; Android opens a `mailto:` activity.
+    fn compose_email(&self, to: String, subject: String, body: String) -> Result<(), BridgeError>;
+    /// Open the app's system settings page.
+    fn open_app_settings(&self) -> Result<(), BridgeError>;
 }
 
 /// Function table the iOS host registers at launch (Swift `HostBridge.swift`), the same shape as
@@ -264,6 +268,19 @@ impl HostPlatform for IosHostPlatform {
 
     fn is_geofence_monitoring(&self) -> Result<bool, BridgeError> {
         Err(BridgeError::new("iOS geofence uses the host table"))
+    }
+
+    fn compose_email(
+        &self,
+        _to: String,
+        _subject: String,
+        _body: String,
+    ) -> Result<(), BridgeError> {
+        Err(BridgeError::new("iOS mail uses the host table"))
+    }
+
+    fn open_app_settings(&self) -> Result<(), BridgeError> {
+        Err(BridgeError::new("iOS settings use the host table"))
     }
 }
 
@@ -495,7 +512,9 @@ impl Platform for CredentialPlatform {
             }
             return Ok(());
         }
-        self.inner.open_app_settings()
+        self.store
+            .open_app_settings()
+            .map_err(|e| PlatformError::System(e.to_string()))
     }
     fn compose_email(&self, email: SupportEmail) -> Result<(), PlatformError> {
         if let Some(table) = IOS_HOST.get() {
@@ -510,7 +529,9 @@ impl Platform for CredentialPlatform {
             }
             return Ok(());
         }
-        self.inner.compose_email(email)
+        self.store
+            .compose_email(email.to, email.subject, email.body)
+            .map_err(|e| PlatformError::System(e.to_string()))
     }
     fn capabilities(&self) -> Capabilities {
         let inner = self.inner.capabilities();
