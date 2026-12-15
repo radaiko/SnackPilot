@@ -44,17 +44,29 @@ targets:
         # app's project.yml). No entitlements file is needed under ad-hoc signing.
         "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "YES"
         "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+        # Physical-device builds are signed automatically with the owner's team (the phone's
+        # UDID is registered in it; -allowProvisioningUpdates creates the profile for the .cmp
+        # App ID on first use).
+        DEVELOPMENT_TEAM: "555V4MNLK3"
+        CODE_SIGN_STYLE: Automatic
+        "CODE_SIGNING_REQUIRED[sdk=iphoneos*]": "YES"
+        "CODE_SIGNING_ALLOWED[sdk=iphoneos*]": "YES"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: "YES"
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-emerald AppIcon-berry AppIcon-golden AppIcon-ocean"
-        FRAMEWORK_SEARCH_PATHS:
+        "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]":
           - $(inherited)
           - $(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework
+        "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]":
+          - $(inherited)
+          - $(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework
         # The Rust bridge is a static archive, linked into the app: linkerOpts on a Kotlin static
         # framework does not carry it, and the app link is where undefined symbols must resolve.
+        "BRIDGE_STATIC_LIB[sdk=iphonesimulator*]": "$(SRCROOT)/../bridge/target-mac/aarch64-apple-ios-sim/debug/libsnackpilot_cmp_bridge.a"
+        "BRIDGE_STATIC_LIB[sdk=iphoneos*]": "$(SRCROOT)/../bridge/target-mac/aarch64-apple-ios/release/libsnackpilot_cmp_bridge.a"
         OTHER_LDFLAGS:
           - $(inherited)
-          - $(SRCROOT)/../bridge/target-mac/aarch64-apple-ios-sim/debug/libsnackpilot_cmp_bridge.a
+          - $(BRIDGE_STATIC_LIB)
           - -framework
           - Shared
           - -framework
