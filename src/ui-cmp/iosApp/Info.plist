@@ -22,6 +22,14 @@
 	<string>0.0.1</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>SnackPilot nutzt deinen Standort, um dich an Bestellungen zu erinnern, wenn du im Büro bist.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>SnackPilot nutzt deinen Standort, um deinen Firmenstandort zu speichern.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
