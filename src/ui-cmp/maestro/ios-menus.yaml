@@ -10,53 +10,18 @@ appId: dev.radaiko.gourmetclient.cmp
 - tapOn:
     text: "Don’t Allow"
     optional: true
-# launchApp clearState does not clear the Keychain: a previous run's saved credentials restore
-# the session through auto-login. Sign out first so the flow starts on the login form either way.
-- runFlow:
-    when:
-      notVisible: "Kantine-Zugangsdaten"
-    commands:
-      - extendedWaitUntil:
-          visible: "Menüplan"
-          timeout: 15000
-      - tapOn: "Einstellungen"
-      - tapOn: "Kantine-Zugangsdaten"
-      - tapOn: "Abmelden"
 - assertVisible: "Kantine-Zugangsdaten"
+- assertVisible: "Benutzername eingeben"
+- assertVisible: "Passwort eingeben"
 - assertNotVisible: "Angemeldet als:.*"
-# v1 keeps the credentials across logout, so the fields are either empty or prefilled with demo.
-- runFlow:
-    when:
-      visible: "Benutzername eingeben"
-    commands:
-      - assertVisible: "Passwort eingeben"
-      # An empty save answers with the v1 alert and does not leave the form.
-      - tapOn: "Speichern"
-      - assertVisible: "Bitte Benutzername und Passwort eingeben"
-      - tapOn: "Benutzername eingeben"
-      - inputText: "demo"
-      - tapOn: "Passwort eingeben"
-      - inputText: "demo1234!"
-      - tapOn: "Speichern"
-- runFlow:
-    when:
-      notVisible: "Benutzername eingeben"
-    commands:
-      # The prefilled password did not satisfy the form on its own; clear and type both.
-      - tapOn:
-          id: "login-username"
-      - eraseText
-      - inputText: "demo"
-      - tapOn:
-          id: "login-password"
-      - eraseText
-      - inputText: "demo1234!"
-      - tapOn:
-          id: "login-save"
-      # Logging in from the pushed Kantine screen stays there; go back through Einstellungen.
-      - tapOn:
-          id: "login-back"
-      - tapOn: "Menüs"
+# An empty save answers with the v1 alert and does not leave the form.
+- tapOn: "Speichern"
+- assertVisible: "Bitte Benutzername und Passwort eingeben"
+- tapOn: "Benutzername eingeben"
+- inputText: "demo"
+- tapOn: "Passwort eingeben"
+- inputText: "demo1234!"
+- tapOn: "Speichern"
 # v1 goes straight from a successful login to the menus screen.
 - assertVisible: "Menüplan"
 - assertVisible:
