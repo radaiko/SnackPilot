@@ -23,17 +23,26 @@ appId: dev.radaiko.gourmetclient.cmp
       - tapOn: "Kantine-Zugangsdaten"
       - tapOn: "Abmelden"
 - assertVisible: "Kantine-Zugangsdaten"
-- assertVisible: "Benutzername eingeben"
-- assertVisible: "Passwort eingeben"
 - assertNotVisible: "Angemeldet als:.*"
-# An empty save answers with the v1 alert and does not leave the form.
-- tapOn: "Speichern"
-- assertVisible: "Bitte Benutzername und Passwort eingeben"
-- tapOn: "Benutzername eingeben"
-- inputText: "demo"
-- tapOn: "Passwort eingeben"
-- inputText: "demo1234!"
-- tapOn: "Speichern"
+# v1 keeps the credentials across logout, so the fields are either empty or prefilled with demo.
+- runFlow:
+    when:
+      visible: "Benutzername eingeben"
+    commands:
+      - assertVisible: "Passwort eingeben"
+      # An empty save answers with the v1 alert and does not leave the form.
+      - tapOn: "Speichern"
+      - assertVisible: "Bitte Benutzername und Passwort eingeben"
+      - tapOn: "Benutzername eingeben"
+      - inputText: "demo"
+      - tapOn: "Passwort eingeben"
+      - inputText: "demo1234!"
+      - tapOn: "Speichern"
+- runFlow:
+    when:
+      notVisible: "Benutzername eingeben"
+    commands:
+      - tapOn: "Speichern"
 # v1 goes straight from a successful login to the menus screen.
 - assertVisible: "Menüplan"
 - assertVisible:
