@@ -135,6 +135,9 @@ impl snackpilot_cmp_bridge::HostPlatform for SharedStore {
     fn open_app_settings(&self) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
         Ok(())
     }
+    fn register_background_sync(&self) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
+        Ok(())
+    }
 }
 
 #[test]

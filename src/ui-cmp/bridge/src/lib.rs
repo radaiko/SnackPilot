@@ -70,8 +70,10 @@ pub trait HostPlatform: Send + Sync {
     fn is_geofence_monitoring(&self) -> Result<bool, BridgeError>;
     /// Open the system mail composer; Android opens a `mailto:` activity.
     fn compose_email(&self, to: String, subject: String, body: String) -> Result<(), BridgeError>;
-    /// Open the app's system settings page.
+    /// Open the system settings page.
     fn open_app_settings(&self) -> Result<(), BridgeError>;
+    /// Schedule the periodic OS background refresh task (Android: WorkManager).
+    fn register_background_sync(&self) -> Result<(), BridgeError>;
 }
 
 /// Function table the iOS host registers at launch (Swift `HostBridge.swift`), the same shape as
@@ -281,6 +283,10 @@ impl HostPlatform for IosHostPlatform {
 
     fn open_app_settings(&self) -> Result<(), BridgeError> {
         Err(BridgeError::new("iOS settings use the host table"))
+    }
+
+    fn register_background_sync(&self) -> Result<(), BridgeError> {
+        Err(BridgeError::new("iOS background sync uses the host table"))
     }
 }
 
@@ -494,7 +500,9 @@ impl Platform for CredentialPlatform {
             }
             return Ok(());
         }
-        self.inner.register_background_sync()
+        self.store
+            .register_background_sync()
+            .map_err(|e| PlatformError::System(e.to_string()))
     }
     fn track(&self, event: &str, props: HashMap<String, String>) -> Result<(), PlatformError> {
         self.inner.track(event, props)
@@ -1120,6 +1128,17 @@ impl Bridge {
     pub fn bootstrap_deferred(&self) {
         let model = self.model.clone();
         std::thread::spawn(move || model.bootstrap_deferred());
+    }
+
+    /// Headless background entry point (Android WorkManager): re-evaluates reminders from the
+    /// cached orders and runs the new-menu check over the same storage directory.
+    pub fn run_background_checks(&self) {
+        self.model.run_background_checks();
+    }
+
+    /// Headless geofence entry point (Android receiver): apply Enter/Exit to this model.
+    pub fn on_geofence_event(&self, inside: bool) {
+        self.model.on_geofence_event(inside);
     }
 
     /// Whether the deferred launch work has settled (lifecycle.rs `launch_settled`).

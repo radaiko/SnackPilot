@@ -89,6 +89,8 @@ kotlin {
                 // Location and geofencing are Play Services APIs in the shipping app too
                 // (map projection in tools/devops/cmp-bindings.md; approved dependency).
                 implementation("com.google.android.gms:play-services-location:21.3.0")
+                // Periodic background reminder/menu checks and headless geofence handling.
+                implementation("androidx.work:work-runtime-ktx:2.10.0")
             }
         }
         val desktopTest by getting {

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.util.Log
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingEvent
-import uniffi.snackpilot_cmp_bridge.bridgeOnGeofenceEvent
 
 /**
  * Routes company-geofence Enter/Exit to the model (notifications-location §4). The receiver holds
@@ -24,7 +23,9 @@ class CompanyGeofenceReceiver : BroadcastReceiver() {
             else -> return
         }
         try {
-            bridgeOnGeofenceEvent(entered)
+            // A fresh process has no activity bridge yet; build a headless model over the same
+            // storage so Enter/Exit still delivers the core's notification commands.
+            CmpBackgroundSync.geofence(applicationContext, entered)
         } catch (e: Throwable) {
             Log.w(TAG, "geofence ${if (entered) "ENTER" else "EXIT"} dropped: ${e.message}")
         }

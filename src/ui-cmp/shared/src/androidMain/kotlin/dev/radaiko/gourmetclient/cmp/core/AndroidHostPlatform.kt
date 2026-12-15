@@ -241,6 +241,10 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
         app.startActivity(intent)
     }
 
+    override fun registerBackgroundSync() {
+        CmpBackgroundSync.schedule(app)
+    }
+
     // ---- notifications ----
 
     override fun supportsNotifications(): Boolean = true
