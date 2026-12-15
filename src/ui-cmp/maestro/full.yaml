@@ -101,7 +101,7 @@ appId: dev.radaiko.gourmetclient.cmp
     text: "Allow"
     optional: true
 - assertVisible:
-    text: "Firmenstandort (gesetzt|gespeichert).*|Der Firmenstandort ist gespeichert.*"
+    text: "Firmenstandort gesetzt.*"
 - tapOn: "OK"
 - scrollUntilVisible:
     element:
