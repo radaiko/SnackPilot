@@ -28,8 +28,9 @@ appId: dev.radaiko.gourmetclient.cmp
     text: "6,00 €"
 - assertNotVisible:
     text: "Bestellen.*"
+# The demo menu rotates daily (LCG), so tap the first category rather than a named dish.
 - tapOn:
-    text: "Wiener Schnitzel.*"
+    text: "MENÜ I"
 - assertVisible: "Vorgemerkt"
 - assertVisible: "Bestellen (1)"
 # §2.1: the pill's icons carry their tab titles as accessibility labels.
