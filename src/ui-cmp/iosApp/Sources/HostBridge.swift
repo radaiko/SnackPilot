@@ -1,6 +1,8 @@
+import BackgroundTasks
 import CoreLocation
 import Foundation
 import Security
+import UIKit
 import UserNotifications
 
 /// The port's iOS host services, registered into the Rust bridge before `bridge_start`
@@ -230,6 +232,48 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 }
 
+
+/// The OS background half of the notification pipeline, ported from the shipping
+/// `BackgroundSync.swift`: one app-refresh task that re-evaluates reminders from cached orders
+/// and runs the new-menu check while the app is closed.
+enum BackgroundSync {
+    static let refreshId = "dev.radaiko.gourmetclient.sync"
+
+    static func register() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshId, using: nil) { task in
+            handle(task)
+        }
+    }
+
+    static func schedule() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshId)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            NSLog("background sync: submit failed: %@", String(describing: error))
+        }
+    }
+
+    private static func handle(_ task: BGTask) {
+        schedule()
+        let finished = NSLock()
+        var didFinish = false
+        func finish(_ success: Bool) {
+            finished.lock()
+            defer { finished.unlock() }
+            if didFinish { return }
+            didFinish = true
+            task.setTaskCompleted(success: success)
+        }
+        task.expirationHandler = { finish(false) }
+        DispatchQueue.global(qos: .utility).async {
+            snackpilot_cmp_ios_run_background_tick()
+            finish(true)
+        }
+    }
+}
+
 typealias KeychainGetFn = @convention(c) (UnsafePointer<CChar>, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> UInt8
 typealias KeychainSetFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>) -> UInt8
 typealias KeychainDeleteFn = @convention(c) (UnsafePointer<CChar>) -> UInt8
@@ -240,6 +284,9 @@ typealias LocationCurrentFn = @convention(c) (UnsafeMutablePointer<Double>, Unsa
 typealias GeofenceStartFn = @convention(c) (Double, Double, UInt8) -> UInt8
 typealias GeofenceStopFn = @convention(c) () -> UInt8
 typealias GeofenceIsMonitoringFn = @convention(c) () -> UInt8
+typealias BackgroundSyncFn = @convention(c) () -> UInt8
+typealias OpenEmailFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> UInt8
+typealias OpenAppSettingsFn = @convention(c) () -> UInt8
 
 /// Layout must match `IosHostTable` in `bridge/src/lib.rs`: u32 size, then ten function
 /// pointers (4 bytes of padding after size on 64-bit).
@@ -255,6 +302,9 @@ struct IosHostTable {
     var geofenceStart: GeofenceStartFn?
     var geofenceStop: GeofenceStopFn?
     var geofenceIsMonitoring: GeofenceIsMonitoringFn?
+    var backgroundSync: BackgroundSyncFn?
+    var openEmail: OpenEmailFn?
+    var openAppSettings: OpenAppSettingsFn?
 }
 
 private func cKeychainGet(_ keyPtr: UnsafePointer<CChar>,
@@ -349,6 +399,38 @@ private func cGeofenceIsMonitoring() -> UInt8 {
 @_silgen_name("snackpilot_cmp_ios_on_geofence_event")
 private func snackpilot_cmp_ios_on_geofence_event(_ inside: UInt8)
 
+private func cBackgroundSync() -> UInt8 {
+    BackgroundSync.schedule()
+    return 1
+}
+
+private func cOpenEmail(_ toPtr: UnsafePointer<CChar>, _ subjectPtr: UnsafePointer<CChar>,
+                        _ bodyPtr: UnsafePointer<CChar>) -> UInt8 {
+    let recipient = String(cString: toPtr)
+    guard !recipient.isEmpty else { return 0 }
+    var components = URLComponents()
+    components.scheme = "mailto"
+    components.path = recipient
+    var items: [URLQueryItem] = []
+    let subject = String(cString: subjectPtr)
+    if !subject.isEmpty { items.append(URLQueryItem(name: "subject", value: subject)) }
+    let body = String(cString: bodyPtr)
+    if !body.isEmpty { items.append(URLQueryItem(name: "body", value: body)) }
+    if !items.isEmpty { components.queryItems = items }
+    guard let url = components.url else { return 0 }
+    DispatchQueue.main.async { UIApplication.shared.open(url) }
+    return 1
+}
+
+private func cOpenAppSettings() -> UInt8 {
+    guard let url = URL(string: UIApplication.openSettingsURLString) else { return 0 }
+    DispatchQueue.main.async { UIApplication.shared.open(url) }
+    return 1
+}
+
+@_silgen_name("snackpilot_cmp_ios_run_background_tick")
+private func snackpilot_cmp_ios_run_background_tick()
+
 @_silgen_name("snackpilot_cmp_ios_register_host")
 private func snackpilot_cmp_ios_register_host(_ table: UnsafePointer<IosHostTable>) -> UInt8
 
@@ -356,11 +438,12 @@ enum IosHostBridge {
     /// Called once from `SnackPilotApp.init` before the Kotlin controller starts the bridge.
     static func register() {
         NotificationService.shared.configure()
+        BackgroundSync.register()
         LocationService.shared.onRegionEvent = { inside in
             snackpilot_cmp_ios_on_geofence_event(inside ? 1 : 0)
         }
         var table = IosHostTable(
-            size: 11,
+            size: 14,
             keychainGet: cKeychainGet,
             keychainSet: cKeychainSet,
             keychainDelete: cKeychainDelete,
@@ -370,7 +453,10 @@ enum IosHostBridge {
             locationCurrent: cLocationCurrent,
             geofenceStart: cGeofenceStart,
             geofenceStop: cGeofenceStop,
-            geofenceIsMonitoring: cGeofenceIsMonitoring
+            geofenceIsMonitoring: cGeofenceIsMonitoring,
+            backgroundSync: cBackgroundSync,
+            openEmail: cOpenEmail,
+            openAppSettings: cOpenAppSettings
         )
         let ok = snackpilot_cmp_ios_register_host(&table)
         if ok == 0 {

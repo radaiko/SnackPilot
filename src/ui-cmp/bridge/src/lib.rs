@@ -89,9 +89,13 @@ pub struct IosHostTable {
     pub geofence_start: Option<extern "C" fn(f64, f64, u8) -> u8>,
     pub geofence_stop: Option<extern "C" fn() -> u8>,
     pub geofence_is_monitoring: Option<extern "C" fn() -> u8>,
+    /// Register the OS background refresh task (BGTaskScheduler).
+    pub background_sync: Option<extern "C" fn() -> u8>,
+    pub open_email: Option<extern "C" fn(*const c_char, *const c_char, *const c_char) -> u8>,
+    pub open_app_settings: Option<extern "C" fn() -> u8>,
 }
 
-const IOS_HOST_TABLE_SIZE: u32 = 11;
+const IOS_HOST_TABLE_SIZE: u32 = 14;
 
 static IOS_HOST: OnceLock<IosHostTable> = OnceLock::new();
 
@@ -118,6 +122,9 @@ pub extern "C" fn snackpilot_cmp_ios_register_host(table: *const IosHostTable) -
         || table.geofence_start.is_none()
         || table.geofence_stop.is_none()
         || table.geofence_is_monitoring.is_none()
+        || table.background_sync.is_none()
+        || table.open_email.is_none()
+        || table.open_app_settings.is_none()
     {
         return 0;
     }
@@ -229,6 +236,17 @@ pub extern "C" fn snackpilot_cmp_ios_on_geofence_event(inside: u8) {
     std::thread::spawn(move || {
         if let Ok(bridge) = global() {
             bridge.model.on_geofence_event(inside);
+        }
+    });
+}
+
+/// Swift: the BGTask handler's entry point. Re-evaluates reminders from the cached orders and
+/// runs the new-menu check on its own thread; the model delivers notifications through the host.
+#[unsafe(no_mangle)]
+pub extern "C" fn snackpilot_cmp_ios_run_background_tick() {
+    std::thread::spawn(|| {
+        if let Ok(bridge) = global() {
+            bridge.model.run_background_checks();
         }
     });
 }
@@ -366,6 +384,15 @@ impl Platform for CredentialPlatform {
         self.inner.is_geofence_monitoring()
     }
     fn register_background_sync(&self) -> Result<(), PlatformError> {
+        if let Some(table) = IOS_HOST.get() {
+            let register = table
+                .background_sync
+                .ok_or_else(|| PlatformError::System("no background_sync".into()))?;
+            if register() == 0 {
+                return Err(PlatformError::System("background_sync failed".into()));
+            }
+            return Ok(());
+        }
         self.inner.register_background_sync()
     }
     fn track(&self, event: &str, props: HashMap<String, String>) -> Result<(), PlatformError> {
@@ -375,9 +402,30 @@ impl Platform for CredentialPlatform {
         self.inner.set_app_icon(accent)
     }
     fn open_app_settings(&self) -> Result<(), PlatformError> {
+        if let Some(table) = IOS_HOST.get() {
+            let open = table
+                .open_app_settings
+                .ok_or_else(|| PlatformError::System("no open_app_settings".into()))?;
+            if open() == 0 {
+                return Err(PlatformError::System("open_app_settings failed".into()));
+            }
+            return Ok(());
+        }
         self.inner.open_app_settings()
     }
     fn compose_email(&self, email: SupportEmail) -> Result<(), PlatformError> {
+        if let Some(table) = IOS_HOST.get() {
+            let open = table
+                .open_email
+                .ok_or_else(|| PlatformError::System("no open_email".into()))?;
+            let to = cstr(&email.to).map_err(|e| PlatformError::System(e.to_string()))?;
+            let subject = cstr(&email.subject).map_err(|e| PlatformError::System(e.to_string()))?;
+            let body = cstr(&email.body).map_err(|e| PlatformError::System(e.to_string()))?;
+            if open(to.as_ptr(), subject.as_ptr(), body.as_ptr()) == 0 {
+                return Err(PlatformError::System("open_email failed".into()));
+            }
+            return Ok(());
+        }
         self.inner.compose_email(email)
     }
     fn capabilities(&self) -> Capabilities {

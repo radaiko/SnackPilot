@@ -26,6 +26,9 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: "SnackPilot nutzt deinen Standort, um dich an Bestellungen zu erinnern, wenn du im Büro bist."
         UIBackgroundModes:
           - location
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - dev.radaiko.gourmetclient.sync
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
