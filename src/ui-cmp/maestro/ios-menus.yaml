@@ -53,6 +53,10 @@ appId: dev.radaiko.gourmetclient.cmp
       - inputText: "demo1234!"
       - tapOn:
           id: "login-save"
+      # Logging in from the pushed Kantine screen stays there; go back through Einstellungen.
+      - tapOn:
+          id: "login-back"
+      - tapOn: "Menüs"
 # v1 goes straight from a successful login to the menus screen.
 - assertVisible: "Menüplan"
 - assertVisible:
