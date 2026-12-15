@@ -6,7 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application
-        android:label="SnackPilot (CMP)"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="SnackPilot"
         android:supportsRtl="true"
         android:theme="@style/Theme.SnackPilotCmp">
         <activity
