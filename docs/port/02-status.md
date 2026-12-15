@@ -80,10 +80,11 @@ onto the VM. A spike-sized tree uploads fine; a repository-sized one does not.
 
 ## Not done
 
-- `FakePlatform` in the bridge: **Android** credentials are now real (Keystore-backed
-  `HostCredentials`, `Bridge::new_with_credentials`); notifications, location, permission prompts,
-  geofence, app icon, mail composer and capabilities still come from the fake. **iOS** stays fully
-  on the fake: the callback interface does not cross the raw C ABI there yet.
+- `FakePlatform` in the bridge: **Android** credentials and notifications are now real
+  (`HostPlatform`: Keystore-backed credential slots, notification channels/alarm/permission
+  mirroring the shipping service; capabilities.notifications true). Location, geofence, app icon,
+  mail composer and capabilities.geofence still come from the fake. **iOS** stays fully on the
+  fake: the callback interface does not cross the raw C ABI there yet.
 - Android: punch-hole / cutout geometry (the emulator has no hole punch; the safeDrawing +
   `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` path is only structurally in place) and other emulator
   configurations.
