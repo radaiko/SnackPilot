@@ -374,23 +374,25 @@ internal object BridgeFfi {
     }
 
     /**
-     * A `BridgeError::Message { reason }` serializes as a big-endian i32 variant index (0)
-     * followed by a big-endian u32 length and the UTF-8 reason. Decoding it here keeps the
-     * model's own message ("credential storage failed: ...") visible instead of a bare status.
+     * A `BridgeError` serializes as a big-endian i32 variant index followed by a big-endian
+     * u32 length and the UTF-8 reason. The observed variant index was 1, so the reason is read
+     * from offset 4 regardless of the index. The buffer is freed after copying its bytes.
      */
     private fun errorReason(status: CPointer<RustCallStatus>): String? = memScoped {
         val buf = status.pointed.errorBuf
         val len = buf.len.toInt()
         val view = buf.data
-        if (view == null || len < 8) return@memScoped null
+        if (view == null || len < 8) {
+            ffi_snackpilot_cmp_bridge_rustbuffer_free(buf.readValue(), status)
+            return@memScoped null
+        }
         val bytes = view.readBytes(len)
+        ffi_snackpilot_cmp_bridge_rustbuffer_free(buf.readValue(), status)
         fun be32(at: Int): Int =
             ((bytes[at].toInt() and 0xFF) shl 24) or
                 ((bytes[at + 1].toInt() and 0xFF) shl 16) or
                 ((bytes[at + 2].toInt() and 0xFF) shl 8) or
                 (bytes[at + 3].toInt() and 0xFF)
-        // The enum's variant index took the value 1 in practice; only the length-prefixed
-        // reason is needed here, so read it regardless of the index.
         val strLen = be32(4)
         if (strLen < 0 || 8 + strLen > bytes.size) return@memScoped null
         bytes.decodeToString(8, 8 + strLen)
