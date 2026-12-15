@@ -98,8 +98,9 @@ for that case).
 - `FakePlatform` in the bridge: **Android** credentials, notifications and location are real
   (`HostPlatform`: Keystore-backed credential slots, notification channels/alarm/permission
   mirroring the shipping service, Play Services location/geofence; capabilities.notifications
-  true). App icon, mail composer, app settings, track and capabilities.geofence still come from
-  the fake on Android. **iOS** has a size-checked C host table (`HostBridge.swift`): Keychain
+  true). Mail composer and app settings now use Android intents (validated at build level;
+  sending the log opens `mailto:`); app icon and track still come from the fake on Android.
+  **iOS** has a size-checked C host table (`HostBridge.swift`): Keychain
   credentials (service `app:no-auth`), notification authorisation through
   `UNUserNotificationCenter`, CoreLocation permission, one-shot fix, company geofence and
   enter/exit callback, BGTaskScheduler background refresh, mailto composition and the
