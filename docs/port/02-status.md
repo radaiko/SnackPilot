@@ -7,7 +7,7 @@
 | Rust bridge (`src/ui-cmp/bridge`) | green — 25 tests over login, menus, orders, billing, settings, appearance, automaten login, notifications |
 | Desktop (Compose/JVM) | green — `:shared:desktopTest`, 49 tests over all nine screens |
 | iOS (Kotlin/Native + Swift host) | build, install, launch green; Maestro flow 65 steps from cold start through every screen |
-| Android (Kotlin/JVM + JNI bridge) | build, install, launch green on VM 114 emulator `ci34` (Android 14 x86_64); Maestro flow 22/22 on `2c29f75`; manual check of menus, orders, billing, settings and notifications passed on that build |
+| Android (Kotlin/JVM + JNI bridge) | build, install, launch green on VM 114 emulator `ci34` (Android 14 x86_64); Maestro flow 22/22 on `2c29f75`; full flow `maestro/full.yaml` 40/40 on `707711e` (APK of `eb376d9`); manual check of menus, orders, billing, settings and notifications passed on that build |
 
 ## iOS
 
@@ -84,8 +84,8 @@ onto the VM. A spike-sized tree uploads fine; a repository-sized one does not.
   mail composer still come from the model's fake, not from the host. The screens work against it;
   a real device would need the platform trait implemented on each host.
 - Android: punch-hole / cutout geometry (the emulator has no hole punch; the safeDrawing +
-  `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` path is only structurally in place), other emulator
-  configurations, Maestro flow for screens beyond the menus gate.
+  `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` path is only structurally in place) and other emulator
+  configurations.
 - Credential persistence across process restarts on device: the bridge's `FakePlatform` keeps
   credentials in memory, so a relaunch shows the login form. The launch order now runs
   (`bootstrap_local` at bridge creation, `bootstrap_deferred` off-thread, UI polls
