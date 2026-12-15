@@ -16,6 +16,11 @@ import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.google.android.gms.location.Geofence
+import com.google.android.gms.location.GeofencingClient
+import com.google.android.gms.location.GeofencingRequest
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import uniffi.snackpilot_cmp_bridge.HostPlatform
 import java.security.KeyStore
 import java.util.concurrent.CountDownLatch
@@ -39,6 +44,11 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val geofencing: GeofencingClient = LocationServices.getGeofencingClient(app)
+    private val fused = LocationServices.getFusedLocationProviderClient(app)
+
+    @Volatile
+    private var geofenceActive = false
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -97,6 +107,116 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
     override fun clearCredential(key: String) {
         prefs.edit().remove(key).commit()
     }
+
+    // ---- location and geofence (REQ-PLT-03, REQ-PLT-04) ----
+
+    private fun granted(permission: String): Boolean =
+        app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    /** Runs one permission dialog from the host's worker thread and waits for the answer. */
+    private fun askBlocking(act: Activity, permissions: Array<String>): Boolean {
+        val req = PermissionRequest
+        if (req.pending.get() != null) return false
+        val latch = CountDownLatch(1)
+        req.pending.set(latch)
+        act.runOnUiThread { act.requestPermissions(permissions, REQ_CODE) }
+        val answered = latch.await(120, TimeUnit.SECONDS)
+        req.pending.set(null)
+        return answered
+    }
+
+    override fun requestLocationAuthorisation(): Boolean {
+        val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        val needsBackground = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            !granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        if (fine && !needsBackground) return true
+        val act = activity ?: return false
+        if (!fine) {
+            if (!askBlocking(act, arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ))) return false
+            if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            !granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        ) {
+            // Android only shows the "Allow all the time" dialog after foreground access exists.
+            if (!askBlocking(act, arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))) {
+                return false
+            }
+        }
+        return granted(Manifest.permission.ACCESS_FINE_LOCATION) &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+    }
+
+    override fun currentLocation(): String {
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) return ""
+        val latch = CountDownLatch(1)
+        val result = AtomicReference<String>("")
+        try {
+            fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        result.set("${location.latitude},${location.longitude}")
+                    }
+                    latch.countDown()
+                }
+                .addOnFailureListener { latch.countDown() }
+        } catch (_: SecurityException) {
+            return ""
+        }
+        if (!latch.await(30, TimeUnit.SECONDS)) return ""
+        return result.get()
+    }
+
+    override fun startGeofence(
+        latitude: Double,
+        longitude: Double,
+        triggerOnEntry: Boolean,
+    ): Boolean {
+        val geofence = Geofence.Builder()
+            .setRequestId(GEOFENCE_ID)
+            .setCircularRegion(latitude, longitude, GEOFENCE_RADIUS_M)
+            .setExpirationDuration(Geofence.NEVER_EXPIRE)
+            .setTransitionTypes(
+                Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT
+            )
+            .build()
+        val request = GeofencingRequest.Builder()
+            .setInitialTrigger(if (triggerOnEntry) GeofencingRequest.INITIAL_TRIGGER_ENTER else 0)
+            .addGeofence(geofence)
+            .build()
+        val pendingIntent = PendingIntent.getBroadcast(
+            app,
+            0,
+            Intent(app, CompanyGeofenceReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+        val latch = CountDownLatch(1)
+        val armed = AtomicReference(false)
+        geofencing.addGeofences(request, pendingIntent)
+            .addOnSuccessListener {
+                armed.set(true)
+                geofenceActive = true
+                latch.countDown()
+            }
+            .addOnFailureListener { latch.countDown() }
+        if (!latch.await(20, TimeUnit.SECONDS)) return false
+        return armed.get()
+    }
+
+    override fun stopGeofence() {
+        val latch = CountDownLatch(1)
+        geofencing.removeGeofences(listOf(GEOFENCE_ID))
+            .addOnSuccessListener { latch.countDown() }
+            .addOnFailureListener { latch.countDown() }
+        latch.await(10, TimeUnit.SECONDS)
+        geofenceActive = false
+    }
+
+    override fun isGeofenceMonitoring(): Boolean = geofenceActive
 
     // ---- notifications ----
 
@@ -159,6 +279,8 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BITS = 128
+        const val GEOFENCE_ID = "company"
+        const val GEOFENCE_RADIUS_M = 500f
     }
 
     object PermissionRequest {

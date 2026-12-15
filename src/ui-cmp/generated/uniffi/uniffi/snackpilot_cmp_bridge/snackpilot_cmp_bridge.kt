@@ -672,7 +672,22 @@ internal interface UniffiCallbackInterfaceHostPlatformMethod4 : com.sun.jna.Call
 internal interface UniffiCallbackInterfaceHostPlatformMethod5 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
 }
-@Structure.FieldOrder("getCredential", "saveCredential", "clearCredential", "notify", "supportsNotifications", "requestNotificationPermission", "uniffiFree")
+internal interface UniffiCallbackInterfaceHostPlatformMethod6 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHostPlatformMethod7 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHostPlatformMethod8 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`latitude`: Double,`longitude`: Double,`triggerOnEntry`: Byte,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHostPlatformMethod9 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHostPlatformMethod10 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("getCredential", "saveCredential", "clearCredential", "notify", "supportsNotifications", "requestNotificationPermission", "requestLocationAuthorisation", "currentLocation", "startGeofence", "stopGeofence", "isGeofenceMonitoring", "uniffiFree")
 internal open class UniffiVTableCallbackInterfaceHostPlatform(
     @JvmField internal var `getCredential`: UniffiCallbackInterfaceHostPlatformMethod0? = null,
     @JvmField internal var `saveCredential`: UniffiCallbackInterfaceHostPlatformMethod1? = null,
@@ -680,6 +695,11 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
     @JvmField internal var `notify`: UniffiCallbackInterfaceHostPlatformMethod3? = null,
     @JvmField internal var `supportsNotifications`: UniffiCallbackInterfaceHostPlatformMethod4? = null,
     @JvmField internal var `requestNotificationPermission`: UniffiCallbackInterfaceHostPlatformMethod5? = null,
+    @JvmField internal var `requestLocationAuthorisation`: UniffiCallbackInterfaceHostPlatformMethod6? = null,
+    @JvmField internal var `currentLocation`: UniffiCallbackInterfaceHostPlatformMethod7? = null,
+    @JvmField internal var `startGeofence`: UniffiCallbackInterfaceHostPlatformMethod8? = null,
+    @JvmField internal var `stopGeofence`: UniffiCallbackInterfaceHostPlatformMethod9? = null,
+    @JvmField internal var `isGeofenceMonitoring`: UniffiCallbackInterfaceHostPlatformMethod10? = null,
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
 ) : Structure() {
     class UniffiByValue(
@@ -689,8 +709,13 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
         `notify`: UniffiCallbackInterfaceHostPlatformMethod3? = null,
         `supportsNotifications`: UniffiCallbackInterfaceHostPlatformMethod4? = null,
         `requestNotificationPermission`: UniffiCallbackInterfaceHostPlatformMethod5? = null,
+        `requestLocationAuthorisation`: UniffiCallbackInterfaceHostPlatformMethod6? = null,
+        `currentLocation`: UniffiCallbackInterfaceHostPlatformMethod7? = null,
+        `startGeofence`: UniffiCallbackInterfaceHostPlatformMethod8? = null,
+        `stopGeofence`: UniffiCallbackInterfaceHostPlatformMethod9? = null,
+        `isGeofenceMonitoring`: UniffiCallbackInterfaceHostPlatformMethod10? = null,
         `uniffiFree`: UniffiCallbackInterfaceFree? = null,
-    ): UniffiVTableCallbackInterfaceHostPlatform(`getCredential`,`saveCredential`,`clearCredential`,`notify`,`supportsNotifications`,`requestNotificationPermission`,`uniffiFree`,), Structure.ByValue
+    ): UniffiVTableCallbackInterfaceHostPlatform(`getCredential`,`saveCredential`,`clearCredential`,`notify`,`supportsNotifications`,`requestNotificationPermission`,`requestLocationAuthorisation`,`currentLocation`,`startGeofence`,`stopGeofence`,`isGeofenceMonitoring`,`uniffiFree`,), Structure.ByValue
 
    internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceHostPlatform) {
         `getCredential` = other.`getCredential`
@@ -699,10 +724,27 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
         `notify` = other.`notify`
         `supportsNotifications` = other.`supportsNotifications`
         `requestNotificationPermission` = other.`requestNotificationPermission`
+        `requestLocationAuthorisation` = other.`requestLocationAuthorisation`
+        `currentLocation` = other.`currentLocation`
+        `startGeofence` = other.`startGeofence`
+        `stopGeofence` = other.`stopGeofence`
+        `isGeofenceMonitoring` = other.`isGeofenceMonitoring`
         `uniffiFree` = other.`uniffiFree`
     }
 
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1060,6 +1102,16 @@ internal interface UniffiLib : Library {
     ): Byte
     fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_request_notification_permission(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_request_location_authorisation(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_current_location(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_start_geofence(`ptr`: Pointer,`latitude`: Double,`longitude`: Double,`triggerOnEntry`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_stop_geofence(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_is_geofence_monitoring(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_activate_log(`hours`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_appearance_view_json(uniffi_out_err: UniffiRustCallStatus, 
@@ -1094,6 +1146,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_notifications_view_json(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_on_geofence_event(`inside`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_orders_view_json(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_log(uniffi_out_err: UniffiRustCallStatus, 
@@ -1282,6 +1336,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_notifications_view_json(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_on_geofence_event(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_orders_view_json(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_refresh_log(
@@ -1414,6 +1470,16 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_request_notification_permission(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_request_location_authorisation(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_current_location(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_start_geofence(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_stop_geofence(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_is_geofence_monitoring(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new_with_credentials(
@@ -1484,6 +1550,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_notifications_view_json() != 3837.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_on_geofence_event() != 41762.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_orders_view_json() != 5540.toShort()) {
@@ -1682,6 +1751,21 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_request_notification_permission() != 43556.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_request_location_authorisation() != 44984.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_current_location() != 16300.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_start_geofence() != 44103.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_stop_geofence() != 44218.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_is_geofence_monitoring() != 11333.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new() != 42103.toShort()) {
@@ -2973,6 +3057,25 @@ public interface HostPlatform {
      */
     fun `requestNotificationPermission`(): kotlin.Boolean
     
+    /**
+     * Ask for the location grant the model needs (Android: fine + background) and report it.
+     */
+    fun `requestLocationAuthorisation`(): kotlin.Boolean
+    
+    /**
+     * One-shot high-accuracy fix as `"lat,lon"`, or an empty string when unavailable.
+     */
+    fun `currentLocation`(): kotlin.String
+    
+    /**
+     * Arm the single company region; true when the system accepted the registration.
+     */
+    fun `startGeofence`(`latitude`: kotlin.Double, `longitude`: kotlin.Double, `triggerOnEntry`: kotlin.Boolean): kotlin.Boolean
+    
+    fun `stopGeofence`()
+    
+    fun `isGeofenceMonitoring`(): kotlin.Boolean
+    
     companion object
 }
 
@@ -3146,6 +3249,79 @@ open class HostPlatformImpl: Disposable, AutoCloseable, HostPlatform {
     
 
     
+    /**
+     * Ask for the location grant the model needs (Android: fine + background) and report it.
+     */
+    @Throws(BridgeException::class)override fun `requestLocationAuthorisation`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_request_location_authorisation(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * One-shot high-accuracy fix as `"lat,lon"`, or an empty string when unavailable.
+     */
+    @Throws(BridgeException::class)override fun `currentLocation`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_current_location(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Arm the single company region; true when the system accepted the registration.
+     */
+    @Throws(BridgeException::class)override fun `startGeofence`(`latitude`: kotlin.Double, `longitude`: kotlin.Double, `triggerOnEntry`: kotlin.Boolean): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_start_geofence(
+        it, FfiConverterDouble.lower(`latitude`),FfiConverterDouble.lower(`longitude`),FfiConverterBoolean.lower(`triggerOnEntry`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(BridgeException::class)override fun `stopGeofence`()
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_stop_geofence(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    @Throws(BridgeException::class)override fun `isGeofenceMonitoring`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_is_geofence_monitoring(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
 
     
     
@@ -3289,6 +3465,89 @@ internal object uniffiCallbackInterfaceHostPlatform {
             )
         }
     }
+    internal object `requestLocationAuthorisation`: UniffiCallbackInterfaceHostPlatformMethod6 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`requestLocationAuthorisation`(
+                )
+            }
+            val writeReturn = { value: kotlin.Boolean -> uniffiOutReturn.setValue(FfiConverterBoolean.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
+    internal object `currentLocation`: UniffiCallbackInterfaceHostPlatformMethod7 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`currentLocation`(
+                )
+            }
+            val writeReturn = { value: kotlin.String -> uniffiOutReturn.setValue(FfiConverterString.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
+    internal object `startGeofence`: UniffiCallbackInterfaceHostPlatformMethod8 {
+        override fun callback(`uniffiHandle`: Long,`latitude`: Double,`longitude`: Double,`triggerOnEntry`: Byte,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`startGeofence`(
+                    FfiConverterDouble.lift(`latitude`),
+                    FfiConverterDouble.lift(`longitude`),
+                    FfiConverterBoolean.lift(`triggerOnEntry`),
+                )
+            }
+            val writeReturn = { value: kotlin.Boolean -> uniffiOutReturn.setValue(FfiConverterBoolean.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
+    internal object `stopGeofence`: UniffiCallbackInterfaceHostPlatformMethod9 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`stopGeofence`(
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
+    internal object `isGeofenceMonitoring`: UniffiCallbackInterfaceHostPlatformMethod10 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`isGeofenceMonitoring`(
+                )
+            }
+            val writeReturn = { value: kotlin.Boolean -> uniffiOutReturn.setValue(FfiConverterBoolean.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
 
     internal object uniffiFree: UniffiCallbackInterfaceFree {
         override fun callback(handle: Long) {
@@ -3303,6 +3562,11 @@ internal object uniffiCallbackInterfaceHostPlatform {
         `notify`,
         `supportsNotifications`,
         `requestNotificationPermission`,
+        `requestLocationAuthorisation`,
+        `currentLocation`,
+        `startGeofence`,
+        `stopGeofence`,
+        `isGeofenceMonitoring`,
         uniffiFree,
     )
 
@@ -3598,6 +3862,17 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 }
     )
     }
+    
+
+        /**
+         * JVM/Android: the geofence receiver's entry point.
+         */ fun `bridgeOnGeofenceEvent`(`inside`: kotlin.Boolean)
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_on_geofence_event(
+        FfiConverterBoolean.lower(`inside`),_status)
+}
+    
     
 
     @Throws(BridgeException::class) fun `bridgeOrdersViewJson`(): kotlin.String {

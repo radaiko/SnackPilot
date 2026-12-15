@@ -104,6 +104,26 @@ impl snackpilot_cmp_bridge::HostPlatform for SharedStore {
     fn request_notification_permission(&self) -> Result<bool, snackpilot_cmp_bridge::BridgeError> {
         Ok(false)
     }
+    fn request_location_authorisation(&self) -> Result<bool, snackpilot_cmp_bridge::BridgeError> {
+        Ok(false)
+    }
+    fn current_location(&self) -> Result<String, snackpilot_cmp_bridge::BridgeError> {
+        Ok(String::new())
+    }
+    fn start_geofence(
+        &self,
+        _latitude: f64,
+        _longitude: f64,
+        _trigger_on_entry: bool,
+    ) -> Result<bool, snackpilot_cmp_bridge::BridgeError> {
+        Ok(false)
+    }
+    fn stop_geofence(&self) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
+        Ok(())
+    }
+    fn is_geofence_monitoring(&self) -> Result<bool, snackpilot_cmp_bridge::BridgeError> {
+        Ok(false)
+    }
 }
 
 #[test]

@@ -54,6 +54,20 @@ pub trait HostPlatform: Send + Sync {
 
     /// Ask for notification permission when needed and report the standing grant.
     fn request_notification_permission(&self) -> Result<bool, BridgeError>;
+
+    /// Ask for the location grant the model needs (Android: fine + background) and report it.
+    fn request_location_authorisation(&self) -> Result<bool, BridgeError>;
+    /// One-shot high-accuracy fix as `"lat,lon"`, or an empty string when unavailable.
+    fn current_location(&self) -> Result<String, BridgeError>;
+    /// Arm the single company region; true when the system accepted the registration.
+    fn start_geofence(
+        &self,
+        latitude: f64,
+        longitude: f64,
+        trigger_on_entry: bool,
+    ) -> Result<bool, BridgeError>;
+    fn stop_geofence(&self) -> Result<(), BridgeError>;
+    fn is_geofence_monitoring(&self) -> Result<bool, BridgeError>;
 }
 
 /// Function table the iOS host registers at launch (Swift `HostBridge.swift`), the same shape as
@@ -226,6 +240,31 @@ impl HostPlatform for IosHostPlatform {
             .ok_or_else(|| BridgeError::new("no request_permission"))?;
         Ok(request() != 0)
     }
+
+    fn request_location_authorisation(&self) -> Result<bool, BridgeError> {
+        Err(BridgeError::new("iOS location uses the host table"))
+    }
+
+    fn current_location(&self) -> Result<String, BridgeError> {
+        Err(BridgeError::new("iOS location uses the host table"))
+    }
+
+    fn start_geofence(
+        &self,
+        _latitude: f64,
+        _longitude: f64,
+        _trigger_on_entry: bool,
+    ) -> Result<bool, BridgeError> {
+        Err(BridgeError::new("iOS geofence uses the host table"))
+    }
+
+    fn stop_geofence(&self) -> Result<(), BridgeError> {
+        Err(BridgeError::new("iOS geofence uses the host table"))
+    }
+
+    fn is_geofence_monitoring(&self) -> Result<bool, BridgeError> {
+        Err(BridgeError::new("iOS geofence uses the host table"))
+    }
 }
 
 /// Swift: CoreLocation enter/exit edge. The model decides what to notify; the callback may fire
@@ -238,6 +277,14 @@ pub extern "C" fn snackpilot_cmp_ios_on_geofence_event(inside: u8) {
             bridge.model.on_geofence_event(inside);
         }
     });
+}
+
+/// JVM/Android: the geofence receiver's entry point.
+#[uniffi::export]
+pub fn bridge_on_geofence_event(inside: bool) {
+    if let Ok(bridge) = global() {
+        bridge.model.on_geofence_event(inside);
+    }
 }
 
 /// Swift: the BGTask handler's entry point. Re-evaluates reminders from the cached orders and
@@ -325,7 +372,9 @@ impl Platform for CredentialPlatform {
                 .ok_or_else(|| PlatformError::Location("no location_authorisation".into()))?;
             return Ok(request() != 0);
         }
-        self.inner.request_location_authorisation()
+        self.store
+            .request_location_authorisation()
+            .map_err(|e| PlatformError::Location(e.to_string()))
     }
     fn current_location(&self) -> Result<Option<LocationFix>, PlatformError> {
         if let Some(table) = IOS_HOST.get() {
@@ -343,7 +392,26 @@ impl Platform for CredentialPlatform {
                 _ => Err(PlatformError::Location("location unavailable".into())),
             };
         }
-        self.inner.current_location()
+        let value = self
+            .store
+            .current_location()
+            .map_err(|e| PlatformError::Location(e.to_string()))?;
+        if value.is_empty() {
+            return Ok(None);
+        }
+        let (lat, lon) = value
+            .split_once(',')
+            .ok_or_else(|| PlatformError::Location("malformed location".into()))?;
+        let latitude = lat
+            .parse::<f64>()
+            .map_err(|_| PlatformError::Location("malformed latitude".into()))?;
+        let longitude = lon
+            .parse::<f64>()
+            .map_err(|_| PlatformError::Location("malformed longitude".into()))?;
+        Ok(Some(LocationFix {
+            latitude,
+            longitude,
+        }))
     }
     fn start_geofence(&self, trigger_on_entry: bool) -> Result<(), PlatformError> {
         if let Some(table) = IOS_HOST.get() {
@@ -360,7 +428,19 @@ impl Platform for CredentialPlatform {
             }
             return Ok(());
         }
-        self.inner.start_geofence(trigger_on_entry)
+        let kv = snackpilot_core::storage::FileKv::new(self.storage_dir.clone());
+        let loc = snackpilot_core::storage::cache::load_company_location(&kv)
+            .ok_or_else(|| PlatformError::Location("no company location saved".into()))?;
+        let armed = self
+            .store
+            .start_geofence(loc.latitude, loc.longitude, trigger_on_entry)
+            .map_err(|e| PlatformError::Location(e.to_string()))?;
+        if !armed {
+            return Err(PlatformError::Location(
+                "the system refused to monitor the company region".into(),
+            ));
+        }
+        Ok(())
     }
     fn stop_geofence(&self) -> Result<(), PlatformError> {
         if let Some(table) = IOS_HOST.get() {
@@ -372,7 +452,9 @@ impl Platform for CredentialPlatform {
             }
             return Ok(());
         }
-        self.inner.stop_geofence()
+        self.store
+            .stop_geofence()
+            .map_err(|e| PlatformError::Location(e.to_string()))
     }
     fn is_geofence_monitoring(&self) -> Result<bool, PlatformError> {
         if let Some(table) = IOS_HOST.get() {
@@ -381,7 +463,9 @@ impl Platform for CredentialPlatform {
                 .ok_or_else(|| PlatformError::Location("no geofence_is_monitoring".into()))?;
             return Ok(query() != 0);
         }
-        self.inner.is_geofence_monitoring()
+        self.store
+            .is_geofence_monitoring()
+            .map_err(|e| PlatformError::Location(e.to_string()))
     }
     fn register_background_sync(&self) -> Result<(), PlatformError> {
         if let Some(table) = IOS_HOST.get() {

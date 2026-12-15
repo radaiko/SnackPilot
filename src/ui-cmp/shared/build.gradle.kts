@@ -86,6 +86,9 @@ kotlin {
             kotlin.srcDir("../generated/uniffi")
             dependencies {
                 implementation("net.java.dev.jna:jna:5.15.0@aar")
+                // Location and geofencing are Play Services APIs in the shipping app too
+                // (map projection in tools/devops/cmp-bindings.md; approved dependency).
+                implementation("com.google.android.gms:play-services-location:21.3.0")
             }
         }
         val desktopTest by getting {
