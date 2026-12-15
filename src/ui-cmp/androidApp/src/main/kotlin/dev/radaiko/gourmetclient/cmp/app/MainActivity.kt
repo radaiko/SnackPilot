@@ -58,8 +58,9 @@ class MainActivity : ComponentActivity() {
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray,
+        deviceId: Int,
     ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults, deviceId)
         AndroidHostPlatform.PermissionRequest.resolve(requestCode, grantResults)
     }
 
