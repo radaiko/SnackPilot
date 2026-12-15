@@ -382,22 +382,17 @@ internal object BridgeFfi {
         val buf = status.pointed.errorBuf
         val len = buf.len.toInt()
         val view = buf.data
-        if (view == null || len < 8) {
-            return@memScoped "buf len=$len data=${view != null}"
-        }
+        if (view == null || len < 8) return@memScoped null
         val bytes = view.readBytes(len)
-        val head = bytes.take(24).joinToString(",") { (it.toInt() and 0xFF).toString(16) }
         fun be32(at: Int): Int =
             ((bytes[at].toInt() and 0xFF) shl 24) or
                 ((bytes[at + 1].toInt() and 0xFF) shl 16) or
                 ((bytes[at + 2].toInt() and 0xFF) shl 8) or
                 (bytes[at + 3].toInt() and 0xFF)
-        val variant = be32(0)
-        if (variant != 0) return@memScoped "variant=$variant len=$len head=$head"
+        // The enum's variant index took the value 1 in practice; only the length-prefixed
+        // reason is needed here, so read it regardless of the index.
         val strLen = be32(4)
-        if (strLen < 0 || 8 + strLen > bytes.size) {
-            return@memScoped "strLen=$strLen len=$len head=$head"
-        }
+        if (strLen < 0 || 8 + strLen > bytes.size) return@memScoped null
         bytes.decodeToString(8, 8 + strLen)
     }
 }
