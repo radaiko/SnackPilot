@@ -25,7 +25,7 @@ class CompanyGeofenceReceiver : BroadcastReceiver() {
         try {
             // A fresh process has no activity bridge yet; build a headless model over the same
             // storage so Enter/Exit still delivers the core's notification commands.
-            CmpBackgroundSync.geofence(applicationContext, entered)
+            CmpBackgroundSync.geofence(context.applicationContext, entered)
         } catch (e: Throwable) {
             Log.w(TAG, "geofence ${if (entered) "ENTER" else "EXIT"} dropped: ${e.message}")
         }

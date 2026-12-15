@@ -542,7 +542,6 @@ impl Platform for CredentialPlatform {
             .map_err(|e| PlatformError::System(e.to_string()))
     }
     fn capabilities(&self) -> Capabilities {
-        let inner = self.inner.capabilities();
         Capabilities {
             notifications: self.store.supports_notifications(),
             geofence: true,
