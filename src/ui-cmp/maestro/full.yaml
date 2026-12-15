@@ -4,6 +4,10 @@ appId: dev.radaiko.gourmetclient.cmp
 # uses for App Store review (zero network), then the menus screen the login unlocks.
 - launchApp:
     clearState: true
+# Android 13+ asks for POST_NOTIFICATIONS on launch (the model's permission step).
+- tapOn:
+    text: "Allow"
+    optional: true
 - tapOn:
     text: "Allow"
     optional: true

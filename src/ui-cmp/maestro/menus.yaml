@@ -7,6 +7,10 @@ appId: dev.radaiko.gourmetclient.cmp
 ---
 - launchApp:
     clearState: true
+# Android 13+ asks for POST_NOTIFICATIONS on launch (the model's permission step).
+- tapOn:
+    text: "Allow"
+    optional: true
 - assertVisible: "Kantine-Zugangsdaten"
 # An empty save answers with the v1 alert.
 - tapOn:

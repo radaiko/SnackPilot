@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import dev.radaiko.gourmetclient.cmp.core.AndroidHostPlatform
 import dev.radaiko.gourmetclient.cmp.core.createAndroidBridge
 import dev.radaiko.gourmetclient.cmp.ui.App
 import java.io.File
@@ -40,7 +41,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val storage = File(filesDir, "cmp").apply { mkdirs() }.absolutePath
-        val bridge = createAndroidBridge(storage, applicationContext)
+        val bridge = createAndroidBridge(storage, this)
 
         setContent {
             App(
@@ -51,6 +52,15 @@ class MainActivity : ComponentActivity() {
                     .semantics { testTagsAsResourceId = true },
             )
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        AndroidHostPlatform.PermissionRequest.resolve(requestCode, grantResults)
     }
 
     override fun onDestroy() {

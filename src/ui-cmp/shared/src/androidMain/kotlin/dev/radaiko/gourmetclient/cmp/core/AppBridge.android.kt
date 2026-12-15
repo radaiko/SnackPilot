@@ -23,10 +23,12 @@ actual fun createBridge(storageDir: String): AppBridge =
  * The Android host's bridge: credentials live in the Keystore-backed store, so a saved login
  * survives a process restart and the model's launch auto-login restores the session.
  */
-fun createAndroidBridge(storageDir: String, context: android.content.Context): AppBridge =
+fun createAndroidBridge(storageDir: String, activity: android.app.Activity): AppBridge =
     JnaBridgeAndroid(
-        Bridge.newWithCredentials(storageDir, AndroidCredentialStore(context))
-            .also { it.bootstrapDeferred() }
+        Bridge.newWithCredentials(
+            storageDir,
+            AndroidHostPlatform(activity.applicationContext, activity),
+        ).also { it.bootstrapDeferred() }
     )
 
 internal class JnaBridgeAndroid(private val bridge: Bridge) : AppBridge {

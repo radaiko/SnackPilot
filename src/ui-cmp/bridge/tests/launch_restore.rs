@@ -67,7 +67,7 @@ fn a_fresh_directory_stays_on_the_login_form_after_bootstrap() {
 
 struct SharedStore(std::sync::Mutex<std::collections::HashMap<String, String>>);
 
-impl snackpilot_cmp_bridge::HostCredentials for SharedStore {
+impl snackpilot_cmp_bridge::HostPlatform for SharedStore {
     fn get_credential(
         &self,
         key: String,
@@ -85,6 +85,24 @@ impl snackpilot_cmp_bridge::HostCredentials for SharedStore {
     fn clear_credential(&self, key: String) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
         self.0.lock().unwrap().remove(&key);
         Ok(())
+    }
+    fn notify(
+        &self,
+        _kind: u8,
+        _id: String,
+        _title: String,
+        _body: String,
+        _channel_id: String,
+        _fire_at_epoch_ms: i64,
+        _screen: String,
+    ) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
+        Ok(())
+    }
+    fn supports_notifications(&self) -> bool {
+        false
+    }
+    fn request_notification_permission(&self) -> Result<bool, snackpilot_cmp_bridge::BridgeError> {
+        Ok(false)
     }
 }
 

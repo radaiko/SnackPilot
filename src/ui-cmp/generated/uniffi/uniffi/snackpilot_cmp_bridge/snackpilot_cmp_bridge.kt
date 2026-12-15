@@ -654,37 +654,61 @@ internal open class UniffiForeignFutureStructVoid(
 internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
     fun callback(`callbackData`: Long,`result`: UniffiForeignFutureStructVoid.UniffiByValue,)
 }
-internal interface UniffiCallbackInterfaceHostCredentialsMethod0 : com.sun.jna.Callback {
+internal interface UniffiCallbackInterfaceHostPlatformMethod0 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
 }
-internal interface UniffiCallbackInterfaceHostCredentialsMethod1 : com.sun.jna.Callback {
+internal interface UniffiCallbackInterfaceHostPlatformMethod1 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
 }
-internal interface UniffiCallbackInterfaceHostCredentialsMethod2 : com.sun.jna.Callback {
+internal interface UniffiCallbackInterfaceHostPlatformMethod2 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
 }
-@Structure.FieldOrder("getCredential", "saveCredential", "clearCredential", "uniffiFree")
-internal open class UniffiVTableCallbackInterfaceHostCredentials(
-    @JvmField internal var `getCredential`: UniffiCallbackInterfaceHostCredentialsMethod0? = null,
-    @JvmField internal var `saveCredential`: UniffiCallbackInterfaceHostCredentialsMethod1? = null,
-    @JvmField internal var `clearCredential`: UniffiCallbackInterfaceHostCredentialsMethod2? = null,
+internal interface UniffiCallbackInterfaceHostPlatformMethod3 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`kind`: Byte,`id`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`channelId`: RustBuffer.ByValue,`fireAtEpochMs`: Long,`screen`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHostPlatformMethod4 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHostPlatformMethod5 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("getCredential", "saveCredential", "clearCredential", "notify", "supportsNotifications", "requestNotificationPermission", "uniffiFree")
+internal open class UniffiVTableCallbackInterfaceHostPlatform(
+    @JvmField internal var `getCredential`: UniffiCallbackInterfaceHostPlatformMethod0? = null,
+    @JvmField internal var `saveCredential`: UniffiCallbackInterfaceHostPlatformMethod1? = null,
+    @JvmField internal var `clearCredential`: UniffiCallbackInterfaceHostPlatformMethod2? = null,
+    @JvmField internal var `notify`: UniffiCallbackInterfaceHostPlatformMethod3? = null,
+    @JvmField internal var `supportsNotifications`: UniffiCallbackInterfaceHostPlatformMethod4? = null,
+    @JvmField internal var `requestNotificationPermission`: UniffiCallbackInterfaceHostPlatformMethod5? = null,
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
 ) : Structure() {
     class UniffiByValue(
-        `getCredential`: UniffiCallbackInterfaceHostCredentialsMethod0? = null,
-        `saveCredential`: UniffiCallbackInterfaceHostCredentialsMethod1? = null,
-        `clearCredential`: UniffiCallbackInterfaceHostCredentialsMethod2? = null,
+        `getCredential`: UniffiCallbackInterfaceHostPlatformMethod0? = null,
+        `saveCredential`: UniffiCallbackInterfaceHostPlatformMethod1? = null,
+        `clearCredential`: UniffiCallbackInterfaceHostPlatformMethod2? = null,
+        `notify`: UniffiCallbackInterfaceHostPlatformMethod3? = null,
+        `supportsNotifications`: UniffiCallbackInterfaceHostPlatformMethod4? = null,
+        `requestNotificationPermission`: UniffiCallbackInterfaceHostPlatformMethod5? = null,
         `uniffiFree`: UniffiCallbackInterfaceFree? = null,
-    ): UniffiVTableCallbackInterfaceHostCredentials(`getCredential`,`saveCredential`,`clearCredential`,`uniffiFree`,), Structure.ByValue
+    ): UniffiVTableCallbackInterfaceHostPlatform(`getCredential`,`saveCredential`,`clearCredential`,`notify`,`supportsNotifications`,`requestNotificationPermission`,`uniffiFree`,), Structure.ByValue
 
-   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceHostCredentials) {
+   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceHostPlatform) {
         `getCredential` = other.`getCredential`
         `saveCredential` = other.`saveCredential`
         `clearCredential` = other.`clearCredential`
+        `notify` = other.`notify`
+        `supportsNotifications` = other.`supportsNotifications`
+        `requestNotificationPermission` = other.`requestNotificationPermission`
         `uniffiFree` = other.`uniffiFree`
     }
 
 }
+
+
+
+
+
+
 
 
 
@@ -922,7 +946,7 @@ internal interface UniffiLib : Library {
             .also { lib: UniffiLib ->
                 uniffiCheckContractApiVersion(lib)
                 uniffiCheckApiChecksums(lib)
-                uniffiCallbackInterfaceHostCredentials.register(lib)
+                uniffiCallbackInterfaceHostPlatform.register(lib)
                 }
         }
         
@@ -1018,18 +1042,24 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_toggle(`ptr`: Pointer,`menuId`: RustBuffer.ByValue,`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    fun uniffi_snackpilot_cmp_bridge_fn_clone_hostcredentials(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_snackpilot_cmp_bridge_fn_clone_hostplatform(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
-    fun uniffi_snackpilot_cmp_bridge_fn_free_hostcredentials(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_snackpilot_cmp_bridge_fn_free_hostplatform(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    fun uniffi_snackpilot_cmp_bridge_fn_init_callback_vtable_hostcredentials(`vtable`: UniffiVTableCallbackInterfaceHostCredentials,
+    fun uniffi_snackpilot_cmp_bridge_fn_init_callback_vtable_hostplatform(`vtable`: UniffiVTableCallbackInterfaceHostPlatform,
     ): Unit
-    fun uniffi_snackpilot_cmp_bridge_fn_method_hostcredentials_get_credential(`ptr`: Pointer,`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_get_credential(`ptr`: Pointer,`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_snackpilot_cmp_bridge_fn_method_hostcredentials_save_credential(`ptr`: Pointer,`key`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_save_credential(`ptr`: Pointer,`key`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    fun uniffi_snackpilot_cmp_bridge_fn_method_hostcredentials_clear_credential(`ptr`: Pointer,`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_clear_credential(`ptr`: Pointer,`key`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_notify(`ptr`: Pointer,`kind`: Byte,`id`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`channelId`: RustBuffer.ByValue,`fireAtEpochMs`: Long,`screen`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_supports_notifications(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_request_notification_permission(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_activate_log(`hours`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_appearance_view_json(uniffi_out_err: UniffiRustCallStatus, 
@@ -1372,11 +1402,17 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_toggle(
     ): Short
-    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostcredentials_get_credential(
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_get_credential(
     ): Short
-    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostcredentials_save_credential(
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_save_credential(
     ): Short
-    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostcredentials_clear_credential(
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_clear_credential(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_notify(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_supports_notifications(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_request_notification_permission(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new(
     ): Short
@@ -1630,19 +1666,28 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_toggle() != 58769.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostcredentials_get_credential() != 52488.toShort()) {
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_get_credential() != 42393.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostcredentials_save_credential() != 578.toShort()) {
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_save_credential() != 40916.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostcredentials_clear_credential() != 56382.toShort()) {
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_clear_credential() != 11602.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_notify() != 64439.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_supports_notifications() != 1864.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_request_notification_permission() != 43556.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new() != 42103.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new_with_credentials() != 30727.toShort()) {
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new_with_credentials() != 64295.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1735,6 +1780,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long) = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
     }
 }
 
@@ -2731,14 +2799,15 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
     companion object {
         
     /**
-     * Same as [`Bridge::new`], with the credential slots backed by the host's secure storage so
-     * a saved login survives a process restart (the model's auto-login runs on launch).
+     * Same as [`Bridge::new`], with credentials and notifications backed by the host: a saved
+     * login survives a process restart (auto-login runs on launch) and notifications reach the
+     * OS instead of the fake.
      */
-    @Throws(BridgeException::class) fun `newWithCredentials`(`storageDir`: kotlin.String, `credentials`: HostCredentials): Bridge {
+    @Throws(BridgeException::class) fun `newWithCredentials`(`storageDir`: kotlin.String, `credentials`: HostPlatform): Bridge {
             return FfiConverterTypeBridge.lift(
     uniffiRustCallWithError(BridgeException) { _status ->
     UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_constructor_bridge_new_with_credentials(
-        FfiConverterString.lower(`storageDir`),FfiConverterTypeHostCredentials.lower(`credentials`),_status)
+        FfiConverterString.lower(`storageDir`),FfiConverterTypeHostPlatform.lower(`credentials`),_status)
 }
     )
     }
@@ -2877,11 +2946,13 @@ public object FfiConverterTypeBridge: FfiConverter<Bridge, Pointer> {
 
 
 /**
- * The host's secure credential storage, implemented by the platform shell (Android keystore,
- * iOS keychain). Only the four v1 slots cross this boundary (`gourmet_username`, ...): value and
- * key are plain strings, and no credential is ever written to the storage directory.
+ * The host services the port's shells provide, implemented in Kotlin on Android. Credentials
+ * are the four v1 slots (`gourmet_username`, ...) kept in the platform's secure storage; no
+ * credential is ever written to the storage directory. Notifications follow the shipping
+ * Android wire form: `kind` 0 = FireNow, 1 = ScheduleAt, 2 = CancelPending, and empty
+ * `channel_id`/`screen` mean "none".
  */
-public interface HostCredentials {
+public interface HostPlatform {
     
     fun `getCredential`(`key`: kotlin.String): kotlin.String?
     
@@ -2889,15 +2960,30 @@ public interface HostCredentials {
     
     fun `clearCredential`(`key`: kotlin.String)
     
+    fun `notify`(`kind`: kotlin.UByte, `id`: kotlin.String, `title`: kotlin.String, `body`: kotlin.String, `channelId`: kotlin.String, `fireAtEpochMs`: kotlin.Long, `screen`: kotlin.String)
+    
+    /**
+     * Whether the host can show notifications at all (Android: true; the launch order asks the
+     * user for POST_NOTIFICATIONS only when this is true).
+     */
+    fun `supportsNotifications`(): kotlin.Boolean
+    
+    /**
+     * Ask for notification permission when needed and report the standing grant.
+     */
+    fun `requestNotificationPermission`(): kotlin.Boolean
+    
     companion object
 }
 
 /**
- * The host's secure credential storage, implemented by the platform shell (Android keystore,
- * iOS keychain). Only the four v1 slots cross this boundary (`gourmet_username`, ...): value and
- * key are plain strings, and no credential is ever written to the storage directory.
+ * The host services the port's shells provide, implemented in Kotlin on Android. Credentials
+ * are the four v1 slots (`gourmet_username`, ...) kept in the platform's secure storage; no
+ * credential is ever written to the storage directory. Notifications follow the shipping
+ * Android wire form: `kind` 0 = FireNow, 1 = ScheduleAt, 2 = CancelPending, and empty
+ * `channel_id`/`screen` mean "none".
  */
-open class HostCredentialsImpl: Disposable, AutoCloseable, HostCredentials {
+open class HostPlatformImpl: Disposable, AutoCloseable, HostPlatform {
 
     constructor(pointer: Pointer) {
         this.pointer = pointer
@@ -2966,7 +3052,7 @@ open class HostCredentialsImpl: Disposable, AutoCloseable, HostCredentials {
         override fun run() {
             pointer?.let { ptr ->
                 uniffiRustCall { status ->
-                    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_free_hostcredentials(ptr, status)
+                    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_free_hostplatform(ptr, status)
                 }
             }
         }
@@ -2974,7 +3060,7 @@ open class HostCredentialsImpl: Disposable, AutoCloseable, HostCredentials {
 
     fun uniffiClonePointer(): Pointer {
         return uniffiRustCall() { status ->
-            UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_clone_hostcredentials(pointer!!, status)
+            UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_clone_hostplatform(pointer!!, status)
         }
     }
 
@@ -2983,7 +3069,7 @@ open class HostCredentialsImpl: Disposable, AutoCloseable, HostCredentials {
             return FfiConverterOptionalString.lift(
     callWithPointer {
     uniffiRustCallWithError(BridgeException) { _status ->
-    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostcredentials_get_credential(
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_get_credential(
         it, FfiConverterString.lower(`key`),_status)
 }
     }
@@ -2996,7 +3082,7 @@ open class HostCredentialsImpl: Disposable, AutoCloseable, HostCredentials {
         = 
     callWithPointer {
     uniffiRustCallWithError(BridgeException) { _status ->
-    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostcredentials_save_credential(
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_save_credential(
         it, FfiConverterString.lower(`key`),FfiConverterString.lower(`value`),_status)
 }
     }
@@ -3008,11 +3094,55 @@ open class HostCredentialsImpl: Disposable, AutoCloseable, HostCredentials {
         = 
     callWithPointer {
     uniffiRustCallWithError(BridgeException) { _status ->
-    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostcredentials_clear_credential(
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_clear_credential(
         it, FfiConverterString.lower(`key`),_status)
 }
     }
     
+    
+
+    
+    @Throws(BridgeException::class)override fun `notify`(`kind`: kotlin.UByte, `id`: kotlin.String, `title`: kotlin.String, `body`: kotlin.String, `channelId`: kotlin.String, `fireAtEpochMs`: kotlin.Long, `screen`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_notify(
+        it, FfiConverterUByte.lower(`kind`),FfiConverterString.lower(`id`),FfiConverterString.lower(`title`),FfiConverterString.lower(`body`),FfiConverterString.lower(`channelId`),FfiConverterLong.lower(`fireAtEpochMs`),FfiConverterString.lower(`screen`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Whether the host can show notifications at all (Android: true; the launch order asks the
+     * user for POST_NOTIFICATIONS only when this is true).
+     */override fun `supportsNotifications`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_supports_notifications(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Ask for notification permission when needed and report the standing grant.
+     */
+    @Throws(BridgeException::class)override fun `requestNotificationPermission`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_request_notification_permission(
+        it, _status)
+}
+    }
+    )
+    }
     
 
     
@@ -3056,10 +3186,10 @@ public abstract class FfiConverterCallbackInterface<CallbackInterface: Any>: Ffi
 }
 
 // Put the implementation in an object so we don't pollute the top-level namespace
-internal object uniffiCallbackInterfaceHostCredentials {
-    internal object `getCredential`: UniffiCallbackInterfaceHostCredentialsMethod0 {
+internal object uniffiCallbackInterfaceHostPlatform {
+    internal object `getCredential`: UniffiCallbackInterfaceHostPlatformMethod0 {
         override fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
-            val uniffiObj = FfiConverterTypeHostCredentials.handleMap.get(uniffiHandle)
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
             val makeCall = { ->
                 uniffiObj.`getCredential`(
                     FfiConverterString.lift(`key`),
@@ -3074,9 +3204,9 @@ internal object uniffiCallbackInterfaceHostCredentials {
             )
         }
     }
-    internal object `saveCredential`: UniffiCallbackInterfaceHostCredentialsMethod1 {
+    internal object `saveCredential`: UniffiCallbackInterfaceHostPlatformMethod1 {
         override fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
-            val uniffiObj = FfiConverterTypeHostCredentials.handleMap.get(uniffiHandle)
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
             val makeCall = { ->
                 uniffiObj.`saveCredential`(
                     FfiConverterString.lift(`key`),
@@ -3092,9 +3222,9 @@ internal object uniffiCallbackInterfaceHostCredentials {
             )
         }
     }
-    internal object `clearCredential`: UniffiCallbackInterfaceHostCredentialsMethod2 {
+    internal object `clearCredential`: UniffiCallbackInterfaceHostPlatformMethod2 {
         override fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
-            val uniffiObj = FfiConverterTypeHostCredentials.handleMap.get(uniffiHandle)
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
             val makeCall = { ->
                 uniffiObj.`clearCredential`(
                     FfiConverterString.lift(`key`),
@@ -3109,50 +3239,103 @@ internal object uniffiCallbackInterfaceHostCredentials {
             )
         }
     }
-
-    internal object uniffiFree: UniffiCallbackInterfaceFree {
-        override fun callback(handle: Long) {
-            FfiConverterTypeHostCredentials.handleMap.remove(handle)
+    internal object `notify`: UniffiCallbackInterfaceHostPlatformMethod3 {
+        override fun callback(`uniffiHandle`: Long,`kind`: Byte,`id`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`channelId`: RustBuffer.ByValue,`fireAtEpochMs`: Long,`screen`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`notify`(
+                    FfiConverterUByte.lift(`kind`),
+                    FfiConverterString.lift(`id`),
+                    FfiConverterString.lift(`title`),
+                    FfiConverterString.lift(`body`),
+                    FfiConverterString.lift(`channelId`),
+                    FfiConverterLong.lift(`fireAtEpochMs`),
+                    FfiConverterString.lift(`screen`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
+    internal object `supportsNotifications`: UniffiCallbackInterfaceHostPlatformMethod4 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`supportsNotifications`(
+                )
+            }
+            val writeReturn = { value: kotlin.Boolean -> uniffiOutReturn.setValue(FfiConverterBoolean.lower(value)) }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+    internal object `requestNotificationPermission`: UniffiCallbackInterfaceHostPlatformMethod5 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`requestNotificationPermission`(
+                )
+            }
+            val writeReturn = { value: kotlin.Boolean -> uniffiOutReturn.setValue(FfiConverterBoolean.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
         }
     }
 
-    internal var vtable = UniffiVTableCallbackInterfaceHostCredentials.UniffiByValue(
+    internal object uniffiFree: UniffiCallbackInterfaceFree {
+        override fun callback(handle: Long) {
+            FfiConverterTypeHostPlatform.handleMap.remove(handle)
+        }
+    }
+
+    internal var vtable = UniffiVTableCallbackInterfaceHostPlatform.UniffiByValue(
         `getCredential`,
         `saveCredential`,
         `clearCredential`,
+        `notify`,
+        `supportsNotifications`,
+        `requestNotificationPermission`,
         uniffiFree,
     )
 
     // Registers the foreign callback with the Rust side.
     // This method is generated for each callback interface.
     internal fun register(lib: UniffiLib) {
-        lib.uniffi_snackpilot_cmp_bridge_fn_init_callback_vtable_hostcredentials(vtable)
+        lib.uniffi_snackpilot_cmp_bridge_fn_init_callback_vtable_hostplatform(vtable)
     }
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeHostCredentials: FfiConverter<HostCredentials, Pointer> {
-    internal val handleMap = UniffiHandleMap<HostCredentials>()
+public object FfiConverterTypeHostPlatform: FfiConverter<HostPlatform, Pointer> {
+    internal val handleMap = UniffiHandleMap<HostPlatform>()
 
-    override fun lower(value: HostCredentials): Pointer {
+    override fun lower(value: HostPlatform): Pointer {
         return Pointer(handleMap.insert(value))
     }
 
-    override fun lift(value: Pointer): HostCredentials {
-        return HostCredentialsImpl(value)
+    override fun lift(value: Pointer): HostPlatform {
+        return HostPlatformImpl(value)
     }
 
-    override fun read(buf: ByteBuffer): HostCredentials {
+    override fun read(buf: ByteBuffer): HostPlatform {
         // The Rust code always writes pointers as 8 bytes, and will
         // fail to compile if they don't fit.
         return lift(Pointer(buf.getLong()))
     }
 
-    override fun allocationSize(value: HostCredentials) = 8UL
+    override fun allocationSize(value: HostPlatform) = 8UL
 
-    override fun write(value: HostCredentials, buf: ByteBuffer) {
+    override fun write(value: HostPlatform, buf: ByteBuffer) {
         // The Rust code always expects pointers written as 8 bytes,
         // and will fail to compile if they don't fit.
         buf.putLong(Pointer.nativeValue(lower(value)))

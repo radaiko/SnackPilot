@@ -24,22 +24,42 @@ use snackpilot_model::{
 
 uniffi::setup_scaffolding!();
 
-/// The host's secure credential storage, implemented by the platform shell (Android keystore,
-/// iOS keychain). Only the four v1 slots cross this boundary (`gourmet_username`, ...): value and
-/// key are plain strings, and no credential is ever written to the storage directory.
+/// The host services the port's shells provide, implemented in Kotlin on Android. Credentials
+/// are the four v1 slots (`gourmet_username`, ...) kept in the platform's secure storage; no
+/// credential is ever written to the storage directory. Notifications follow the shipping
+/// Android wire form: `kind` 0 = FireNow, 1 = ScheduleAt, 2 = CancelPending, and empty
+/// `channel_id`/`screen` mean "none".
 #[uniffi::export(with_foreign)]
-pub trait HostCredentials: Send + Sync {
+pub trait HostPlatform: Send + Sync {
     fn get_credential(&self, key: String) -> Result<Option<String>, BridgeError>;
     fn save_credential(&self, key: String, value: String) -> Result<(), BridgeError>;
     fn clear_credential(&self, key: String) -> Result<(), BridgeError>;
+
+    fn notify(
+        &self,
+        kind: u8,
+        id: String,
+        title: String,
+        body: String,
+        channel_id: String,
+        fire_at_epoch_ms: i64,
+        screen: String,
+    ) -> Result<(), BridgeError>;
+
+    /// Whether the host can show notifications at all (Android: true; the launch order asks the
+    /// user for POST_NOTIFICATIONS only when this is true).
+    fn supports_notifications(&self) -> bool;
+
+    /// Ask for notification permission when needed and report the standing grant.
+    fn request_notification_permission(&self) -> Result<bool, BridgeError>;
 }
 
-/// The model's `Platform` with the credential slots backed by the host and everything else
-/// still on the fake. Android shells use this to persist logins across restarts; the iOS raw
-/// C ABI keeps the fake until a callback vtable exists there.
+/// The model's `Platform` with credentials and notifications backed by the host and everything
+/// else still on the fake. Android shells use this to persist logins across restarts and deliver
+/// notifications; the iOS raw C ABI keeps the fake until a callback vtable exists there.
 struct CredentialPlatform {
     inner: Arc<dyn Platform>,
-    store: Arc<dyn HostCredentials>,
+    store: Arc<dyn HostPlatform>,
 }
 
 impl Platform for CredentialPlatform {
@@ -62,10 +82,42 @@ impl Platform for CredentialPlatform {
     }
 
     fn notify(&self, command: NotificationCommand) -> Result<(), PlatformError> {
-        self.inner.notify(command)
+        let (kind, id, title, body, channel_id, fire_at, screen) = match command {
+            NotificationCommand::FireNow {
+                id,
+                title,
+                body,
+                channel_id,
+                screen,
+            } => (0u8, id, title, body, channel_id, 0i64, screen),
+            NotificationCommand::ScheduleAt {
+                id,
+                title,
+                body,
+                channel_id,
+                fire_at_epoch_ms,
+                screen,
+            } => (1u8, id, title, body, channel_id, fire_at_epoch_ms, screen),
+            NotificationCommand::CancelPending { id } => {
+                (2u8, id, String::new(), String::new(), None, 0i64, None)
+            }
+        };
+        self.store
+            .notify(
+                kind,
+                id,
+                title,
+                body,
+                channel_id.unwrap_or_default(),
+                fire_at,
+                screen.unwrap_or_default(),
+            )
+            .map_err(|e| PlatformError::Notification(e.to_string()))
     }
     fn request_notification_permission(&self) -> Result<bool, PlatformError> {
-        self.inner.request_notification_permission()
+        self.store
+            .request_notification_permission()
+            .map_err(|e| PlatformError::Notification(e.to_string()))
     }
     fn request_location_authorisation(&self) -> Result<bool, PlatformError> {
         self.inner.request_location_authorisation()
@@ -98,7 +150,11 @@ impl Platform for CredentialPlatform {
         self.inner.compose_email(email)
     }
     fn capabilities(&self) -> Capabilities {
-        self.inner.capabilities()
+        let inner = self.inner.capabilities();
+        Capabilities {
+            notifications: self.store.supports_notifications(),
+            geofence: inner.geofence,
+        }
     }
     fn update_target(&self) -> Option<UpdateHostInfo> {
         self.inner.update_target()
@@ -647,12 +703,13 @@ impl Bridge {
         }))
     }
 
-    /// Same as [`Bridge::new`], with the credential slots backed by the host's secure storage so
-    /// a saved login survives a process restart (the model's auto-login runs on launch).
+    /// Same as [`Bridge::new`], with credentials and notifications backed by the host: a saved
+    /// login survives a process restart (auto-login runs on launch) and notifications reach the
+    /// OS instead of the fake.
     #[uniffi::constructor]
     pub fn new_with_credentials(
         storage_dir: String,
-        credentials: Arc<dyn HostCredentials>,
+        credentials: Arc<dyn HostPlatform>,
     ) -> Result<Arc<Self>, BridgeError> {
         let fake = Arc::new(FakePlatform::default());
         let platform: Arc<dyn Platform> = Arc::new(CredentialPlatform {
