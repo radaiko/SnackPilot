@@ -123,7 +123,9 @@ test; the Android host intent size is covered by a compile, a runtime tap remain
   relaunch → Menüplan); iOS is done through the Keychain callback (verified on the simulator:
   relaunch restores the session and the flow's sign-out/login round trip passes).
 - Platform validation gaps: geofence enter/exit delivery on physical devices (emulators/simulator
-  only exercise registration), Android notification/background sync parity, iOS app icon and
-  analytics, and live-network login/flows (all demo flows are offline).
+  only exercise registration), live-network login/flows (all demo flows are offline), and
+  runtime proof of notification taps, periodic WorkManager ticks and Aptabase delivery.
+  Android emulator `maestro/full.yaml` passed all 40 steps on the build with analytics, icons
+  and tap routing; iOS `** BUILD SUCCEEDED **` with the host table and asset catalog.
 - The final swap: the shipping gpui app in `src/ui`, the bundle/package id and the generated
   projects are untouched.
