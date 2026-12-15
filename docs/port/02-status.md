@@ -126,6 +126,8 @@ test; the Android host intent size is covered by a compile, a runtime tap remain
   only exercise registration), live-network login/flows (all demo flows are offline), and
   runtime proof of notification taps, periodic WorkManager ticks and Aptabase delivery.
   Android emulator `maestro/full.yaml` passed all 40 steps on the build with analytics, icons
-  and tap routing; iOS `** BUILD SUCCEEDED **` with the host table and asset catalog.
+  and tap routing; iOS simulator bootstrap built with the host table and asset catalog and
+  `ios-menus.yaml` completed all 68 actions (one earlier run was flaky after tapping a settings
+  back button; the rerun passed).
 - The final swap: the shipping gpui app in `src/ui`, the bundle/package id and the generated
   projects are untouched.
