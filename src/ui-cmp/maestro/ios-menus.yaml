@@ -120,8 +120,17 @@ appId: dev.radaiko.gourmetclient.cmp
       text: "Aktuellen Standort als Firmenstandort setzen"
     direction: DOWN
 - tapOn: "Aktuellen Standort als Firmenstandort setzen"
-- assertVisible: "Standort konnte nicht ermittelt werden."
+# The simulator is pre-granted "Always" and seeded with a fix: the real CoreLocation path
+# saves the company location; region monitoring itself is device-only, so either answer is
+# accepted here as long as the saved location shows as removable afterwards.
+- assertVisible:
+    text: "Firmenstandort (gesetzt|gespeichert).*|Der Firmenstandort ist gespeichert.*"
 - tapOn: "OK"
+- scrollUntilVisible:
+    element:
+      text: "Standort entfernen"
+    direction: DOWN
+- assertVisible: "Standort entfernen"
 - scrollUntilVisible:
     element:
       text: "12 Stunden"
