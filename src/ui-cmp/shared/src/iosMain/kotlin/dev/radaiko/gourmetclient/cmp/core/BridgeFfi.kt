@@ -383,20 +383,21 @@ internal object BridgeFfi {
         val len = buf.len.toInt()
         val view = buf.data
         if (view == null || len < 8) {
-            println("bridgeErr len=$len data=${view != null}")
-            return@memScoped null
+            return@memScoped "buf len=$len data=${view != null}"
         }
         val bytes = view.readBytes(len)
-        println("bridgeErr len=$len head=" + bytes.take(16).joinToString(",") { (it.toInt() and 0xFF).toString(16) })
+        val head = bytes.take(24).joinToString(",") { (it.toInt() and 0xFF).toString(16) }
         fun be32(at: Int): Int =
             ((bytes[at].toInt() and 0xFF) shl 24) or
                 ((bytes[at + 1].toInt() and 0xFF) shl 16) or
                 ((bytes[at + 2].toInt() and 0xFF) shl 8) or
                 (bytes[at + 3].toInt() and 0xFF)
         val variant = be32(0)
-        if (variant != 0) return@memScoped null
+        if (variant != 0) return@memScoped "variant=$variant len=$len head=$head"
         val strLen = be32(4)
-        if (strLen < 0 || 8 + strLen > bytes.size) return@memScoped null
+        if (strLen < 0 || 8 + strLen > bytes.size) {
+            return@memScoped "strLen=$strLen len=$len head=$head"
+        }
         bytes.decodeToString(8, 8 + strLen)
     }
 }
