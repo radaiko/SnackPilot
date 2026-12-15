@@ -365,7 +365,38 @@ internal object BridgeFfi {
     private fun checkStatus(status: CPointer<RustCallStatus>) {
         val code = status.pointed.code.toInt()
         if (code == 0) return
-        val kind = if (code == 1) "bridge error" else "bridge panic"
-        error("$kind (call status $code)")
+        if (code == 1) {
+            val reason = errorReason(status)
+            error(if (reason != null) "bridge error: $reason" else "bridge error (call status 1)")
+        }
+        val panic = errorReason(status)
+        error(if (panic != null) "bridge panic: $panic" else "bridge panic (call status $code)")
+    }
+
+    /**
+     * A `BridgeError::Message { reason }` serializes as a big-endian i32 variant index (0)
+     * followed by a big-endian u32 length and the UTF-8 reason. Decoding it here keeps the
+     * model's own message ("credential storage failed: ...") visible instead of a bare status.
+     */
+    private fun errorReason(status: CPointer<RustCallStatus>): String? = memScoped {
+        val buf = status.pointed.errorBuf
+        val len = buf.len.toInt()
+        val view = buf.data
+        if (view == null || len < 8) {
+            ffi_snackpilot_cmp_bridge_rustbuffer_free(buf, status)
+            return@memScoped null
+        }
+        val bytes = view.readBytes(len)
+        ffi_snackpilot_cmp_bridge_rustbuffer_free(buf, status)
+        fun be32(at: Int): Int =
+            ((bytes[at].toInt() and 0xFF) shl 24) or
+                ((bytes[at + 1].toInt() and 0xFF) shl 16) or
+                ((bytes[at + 2].toInt() and 0xFF) shl 8) or
+                (bytes[at + 3].toInt() and 0xFF)
+        val variant = be32(0)
+        if (variant != 0) return@memScoped null
+        val strLen = be32(4)
+        if (strLen < 0 || 8 + strLen > bytes.size) return@memScoped null
+        bytes.decodeToString(8, 8 + strLen)
     }
 }
