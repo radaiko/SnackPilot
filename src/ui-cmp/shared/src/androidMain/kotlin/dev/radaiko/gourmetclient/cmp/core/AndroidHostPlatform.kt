@@ -16,7 +16,6 @@ import android.os.Looper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import uniffi.snackpilot_cmp_bridge.BridgeException
 import uniffi.snackpilot_cmp_bridge.HostPlatform
 import java.security.KeyStore
 import java.util.concurrent.CountDownLatch
@@ -149,7 +148,7 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
                     (app.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(it)
                 }
             }
-            else -> throw BridgeException("unknown notification kind $kind")
+            else -> throw IllegalArgumentException("unknown notification kind $kind")
         }
     }
 
