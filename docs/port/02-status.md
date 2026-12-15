@@ -131,3 +131,18 @@ test; the Android host intent size is covered by a compile, a runtime tap remain
   back button; the rerun passed).
 - The final swap: the shipping gpui app in `src/ui`, the bundle/package id and the generated
   projects are untouched.
+
+## Physical device install (iOS)
+
+- Project: `src/ui-cmp/iosApp/CmpApp.xcodeproj`; bundle id `dev.radaiko.gourmetclient.cmp`
+  (installs beside the shipping app). Automatic signing uses team `555V4MNLK3`; the owner's
+  Apple ID must be signed in under Xcode → Settings → Accounts.
+- The Mac-side device shim is `/Users/radaiko/hermes/dev/cmp-ios-device/src/ui/ios/bootstrap.sh`
+  (outside the repository). It defaults to the physical target, builds the iosArm64 Release
+  framework and Rust archive, runs `xcodebuild -allowProvisioningUpdates`, then installs and
+  launches on device `00008150-000E2DDA1A40401C` through `xcrun devicectl`. The Xcode project
+  must open once on the Mac and automatic signing must have a valid profile; the phone must be
+  connected, trusted, unlocked and in Developer Mode.
+- Agent invocation: `ios_bootstrap(repo="cmp-ios-device")`. This shim has not been run by the
+  dev agent: the dev profile's standing boundary forbids touching the owner's physical iPhone
+  and doing signing/provisioning work. Enable that boundary explicitly before using it.
