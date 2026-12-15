@@ -10,6 +10,18 @@ appId: dev.radaiko.gourmetclient.cmp
 - tapOn:
     text: "Don’t Allow"
     optional: true
+# launchApp clearState does not clear the Keychain: a previous run's saved credentials restore
+# the session through auto-login. Sign out first so the flow starts on the login form either way.
+- runFlow:
+    when:
+      notVisible: "Kantine-Zugangsdaten"
+    commands:
+      - extendedWaitUntil:
+          visible: "Menüplan"
+          timeout: 15000
+      - tapOn: "Einstellungen"
+      - tapOn: "Kantine-Zugangsdaten"
+      - tapOn: "Abmelden"
 - assertVisible: "Kantine-Zugangsdaten"
 - assertVisible: "Benutzername eingeben"
 - assertVisible: "Passwort eingeben"
