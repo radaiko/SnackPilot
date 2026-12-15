@@ -87,7 +87,7 @@ internal object BridgeFfi {
         val status = alloc<RustCallStatus>()
         val settled = uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_settled(status.ptr)
         checkStatus(status.ptr)
-        settled
+        settled != 0.toByte()
     }
 
     fun menusJson(): String = memScoped {
