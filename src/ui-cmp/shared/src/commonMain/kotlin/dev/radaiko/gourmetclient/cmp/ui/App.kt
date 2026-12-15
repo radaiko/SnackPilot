@@ -17,9 +17,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -61,6 +65,7 @@ fun App(
     var notice: String? by remember { mutableStateOf(null) }
     var automatenNotice: String? by remember { mutableStateOf(null) }
     var failure: String? by remember { mutableStateOf(null) }
+    val scope = rememberCoroutineScope()
 
     fun refresh() {
         login = bridge.loginView()
@@ -222,9 +227,15 @@ fun App(
                             refresh()
                         },
                         onSetLocation = {
-                            runCatching { bridge.setCompanyLocation() }
-                                .onFailure { failure = it.message }
-                            refresh()
+                            // Permission dialogs and the GPS fix block until the user answers:
+                            // keep them off Compose's main thread.
+                            scope.launch {
+                                val result = withContext(Dispatchers.Default) {
+                                    runCatching { bridge.setCompanyLocation() }
+                                }
+                                result.onFailure { failure = it.message }
+                                refresh()
+                            }
                         },
                         onClearLocation = {
                             runCatching { bridge.clearCompanyLocation() }

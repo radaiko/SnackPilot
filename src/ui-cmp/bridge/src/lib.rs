@@ -81,9 +81,17 @@ pub struct IosHostTable {
         ) -> u8,
     >,
     pub request_permission: Option<extern "C" fn() -> u8>,
+    /// Request "Always" location authorisation (blocking; called off the main thread).
+    pub location_authorisation: Option<extern "C" fn() -> u8>,
+    /// One-shot fix: writes latitude/longitude and returns 1, 0 for no fix, 2 for failure.
+    pub location_current: Option<extern "C" fn(*mut f64, *mut f64) -> u8>,
+    /// Arm the single company region; 1 when CoreLocation is monitoring it afterwards.
+    pub geofence_start: Option<extern "C" fn(f64, f64, u8) -> u8>,
+    pub geofence_stop: Option<extern "C" fn() -> u8>,
+    pub geofence_is_monitoring: Option<extern "C" fn() -> u8>,
 }
 
-const IOS_HOST_TABLE_SIZE: u32 = 6;
+const IOS_HOST_TABLE_SIZE: u32 = 11;
 
 static IOS_HOST: OnceLock<IosHostTable> = OnceLock::new();
 
@@ -105,6 +113,11 @@ pub extern "C" fn snackpilot_cmp_ios_register_host(table: *const IosHostTable) -
         || table.keychain_delete.is_none()
         || table.notify.is_none()
         || table.request_permission.is_none()
+        || table.location_authorisation.is_none()
+        || table.location_current.is_none()
+        || table.geofence_start.is_none()
+        || table.geofence_stop.is_none()
+        || table.geofence_is_monitoring.is_none()
     {
         return 0;
     }
@@ -208,12 +221,26 @@ impl HostPlatform for IosHostPlatform {
     }
 }
 
-/// The model's `Platform` with credentials and notifications backed by the host and everything
-/// else still on the fake. Android shells use this to persist logins across restarts and deliver
-/// notifications; the iOS raw C ABI keeps the fake until a callback vtable exists there.
+/// Swift: CoreLocation enter/exit edge. The model decides what to notify; the callback may fire
+/// while the bridge is busy, so it is handled on its own thread.
+#[unsafe(no_mangle)]
+pub extern "C" fn snackpilot_cmp_ios_on_geofence_event(inside: u8) {
+    let inside = inside != 0;
+    std::thread::spawn(move || {
+        if let Ok(bridge) = global() {
+            bridge.model.on_geofence_event(inside);
+        }
+    });
+}
+
+/// The model's `Platform` with credentials and notifications backed by the host and the
+/// remaining services on the fake. The iOS raw C ABI registers a host table whose location and
+/// geofence entries are used when present; Android keeps the fake for those until its own
+/// services are ported.
 struct CredentialPlatform {
     inner: Arc<dyn Platform>,
     store: Arc<dyn HostPlatform>,
+    storage_dir: PathBuf,
 }
 
 impl Platform for CredentialPlatform {
@@ -274,18 +301,68 @@ impl Platform for CredentialPlatform {
             .map_err(|e| PlatformError::Notification(e.to_string()))
     }
     fn request_location_authorisation(&self) -> Result<bool, PlatformError> {
+        if let Some(table) = IOS_HOST.get() {
+            let request = table
+                .location_authorisation
+                .ok_or_else(|| PlatformError::Location("no location_authorisation".into()))?;
+            return Ok(request() != 0);
+        }
         self.inner.request_location_authorisation()
     }
     fn current_location(&self) -> Result<Option<LocationFix>, PlatformError> {
+        if let Some(table) = IOS_HOST.get() {
+            let fetch = table
+                .location_current
+                .ok_or_else(|| PlatformError::Location("no location_current".into()))?;
+            let mut latitude = 0f64;
+            let mut longitude = 0f64;
+            return match fetch(&mut latitude, &mut longitude) {
+                1 => Ok(Some(LocationFix {
+                    latitude,
+                    longitude,
+                })),
+                0 => Ok(None),
+                _ => Err(PlatformError::Location("location unavailable".into())),
+            };
+        }
         self.inner.current_location()
     }
     fn start_geofence(&self, trigger_on_entry: bool) -> Result<(), PlatformError> {
+        if let Some(table) = IOS_HOST.get() {
+            let start = table
+                .geofence_start
+                .ok_or_else(|| PlatformError::Location("no geofence_start".into()))?;
+            let kv = snackpilot_core::storage::FileKv::new(self.storage_dir.clone());
+            let loc = snackpilot_core::storage::cache::load_company_location(&kv)
+                .ok_or_else(|| PlatformError::Location("no company location saved".into()))?;
+            if start(loc.latitude, loc.longitude, u8::from(trigger_on_entry)) == 0 {
+                return Err(PlatformError::Location(
+                    "CoreLocation will not monitor the company region".into(),
+                ));
+            }
+            return Ok(());
+        }
         self.inner.start_geofence(trigger_on_entry)
     }
     fn stop_geofence(&self) -> Result<(), PlatformError> {
+        if let Some(table) = IOS_HOST.get() {
+            let stop = table
+                .geofence_stop
+                .ok_or_else(|| PlatformError::Location("no geofence_stop".into()))?;
+            if stop() == 0 {
+                return Err(PlatformError::Location("geofence stop failed".into()));
+            }
+            return Ok(());
+        }
         self.inner.stop_geofence()
     }
     fn is_geofence_monitoring(&self) -> Result<bool, PlatformError> {
+        if let Some(table) = IOS_HOST.get() {
+            let query = table
+                .geofence_is_monitoring
+                .ok_or_else(|| PlatformError::Location("no geofence_is_monitoring".into()))?;
+            return Ok(query() != 0);
+        }
         self.inner.is_geofence_monitoring()
     }
     fn register_background_sync(&self) -> Result<(), PlatformError> {
@@ -874,6 +951,7 @@ impl Bridge {
         let platform: Arc<dyn Platform> = Arc::new(CredentialPlatform {
             inner: fake.clone(),
             store: credentials,
+            storage_dir: PathBuf::from(&storage_dir),
         });
         let model = AppModel::new(PathBuf::from(storage_dir), platform)
             .map_err(|e| BridgeError::new(e.to_string()))?;

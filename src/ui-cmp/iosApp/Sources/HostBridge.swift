@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Security
 import UserNotifications
@@ -105,13 +106,142 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
+
+/// CoreLocation wrapper for the single company geofence, ported from the shipping app's
+/// `LocationService.swift` (notifications-location §2–§4). Region monitoring is device-only;
+/// the simulator is used to verify the permission and one-shot fix paths.
+final class LocationService: NSObject, CLLocationManagerDelegate {
+    static let shared = LocationService()
+
+    private let manager = CLLocationManager()
+    private static let regionId = "company"
+    private static let radiusM = 500.0
+
+    var onRegionEvent: ((Bool) -> Void)?
+
+    private var authWait: DispatchSemaphore?
+    private var authResult: CLAuthorizationStatus?
+    private var fixWait: DispatchSemaphore?
+    private var fixResult: Result<CLLocation, Error>?
+    private var pendingInitialStateRegionId: String?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+    }
+
+    private func onMain<T>(_ work: @escaping () -> T) -> T {
+        if Thread.isMainThread { return work() }
+        return DispatchQueue.main.sync(execute: work)
+    }
+
+    var authorizedAlways: Bool {
+        onMain { manager.authorizationStatus == .authorizedAlways }
+    }
+
+    func requestAlwaysAuthorization() -> CLAuthorizationStatus {
+        let current: CLAuthorizationStatus = onMain { manager.authorizationStatus }
+        guard current == .notDetermined else { return current }
+        let sem = DispatchSemaphore(value: 0)
+        authWait = sem
+        onMain { manager.requestAlwaysAuthorization() }
+        _ = sem.wait(timeout: .now() + 120)
+        return authResult ?? current
+    }
+
+    func requestOneShotLocation() -> Result<CLLocation, Error> {
+        let sem = DispatchSemaphore(value: 0)
+        fixWait = sem
+        onMain { manager.requestLocation() }
+        guard sem.wait(timeout: .now() + 30) == .success else {
+            return .failure(NSError(domain: "SnackPilot", code: 1,
+                                    userInfo: [NSLocalizedDescriptionKey: "location timeout"]))
+        }
+        return fixResult ?? .failure(NSError(domain: "SnackPilot", code: 2,
+                                             userInfo: [NSLocalizedDescriptionKey: "location unavailable"]))
+    }
+
+    var isMonitoringCompany: Bool {
+        onMain { manager.monitoredRegions.contains { $0.identifier == Self.regionId } }
+    }
+
+    func startMonitoring(latitude: Double, longitude: Double, requestInitialState: Bool) -> Bool {
+        onMain {
+            guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self),
+                  manager.authorizationStatus == .authorizedAlways else { return false }
+            if isMonitoringCompany { return true }
+            let region = CLCircularRegion(
+                center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                radius: Self.radiusM, identifier: Self.regionId)
+            region.notifyOnEntry = true
+            region.notifyOnExit = true
+            manager.startMonitoring(for: region)
+            if requestInitialState {
+                pendingInitialStateRegionId = Self.regionId
+                manager.requestState(for: region)
+            }
+            return isMonitoringCompany
+        }
+    }
+
+    func stopMonitoring() {
+        onMain {
+            for region in manager.monitoredRegions where region.identifier == Self.regionId {
+                manager.stopMonitoring(for: region)
+            }
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        authResult = manager.authorizationStatus
+        authWait?.signal()
+        authWait = nil
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let loc = locations.last else { return }
+        fixResult = .success(loc)
+        fixWait?.signal()
+        fixWait = nil
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        fixResult = .failure(error)
+        fixWait?.signal()
+        fixWait = nil
+    }
+
+    func locationManager(_ manager: CLLocationManager, didDetermineState state: CLRegionState,
+                         for region: CLRegion) {
+        guard pendingInitialStateRegionId == region.identifier else { return }
+        pendingInitialStateRegionId = nil
+        if state == .inside { onRegionEvent?(true) }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
+        guard region.identifier == Self.regionId else { return }
+        onRegionEvent?(true)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
+        guard region.identifier == Self.regionId else { return }
+        onRegionEvent?(false)
+    }
+}
+
 typealias KeychainGetFn = @convention(c) (UnsafePointer<CChar>, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> UInt8
 typealias KeychainSetFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>) -> UInt8
 typealias KeychainDeleteFn = @convention(c) (UnsafePointer<CChar>) -> UInt8
 typealias NotifyFn = @convention(c) (Int32, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, Int64, UnsafePointer<CChar>) -> UInt8
 typealias RequestPermissionFn = @convention(c) () -> UInt8
+typealias LocationAuthorisationFn = @convention(c) () -> UInt8
+typealias LocationCurrentFn = @convention(c) (UnsafeMutablePointer<Double>, UnsafeMutablePointer<Double>) -> UInt8
+typealias GeofenceStartFn = @convention(c) (Double, Double, UInt8) -> UInt8
+typealias GeofenceStopFn = @convention(c) () -> UInt8
+typealias GeofenceIsMonitoringFn = @convention(c) () -> UInt8
 
-/// Layout must match `IosHostTable` in `bridge/src/lib.rs`: u32 size, then five function
+/// Layout must match `IosHostTable` in `bridge/src/lib.rs`: u32 size, then ten function
 /// pointers (4 bytes of padding after size on 64-bit).
 struct IosHostTable {
     var size: UInt32
@@ -120,6 +250,11 @@ struct IosHostTable {
     var keychainDelete: KeychainDeleteFn?
     var notify: NotifyFn?
     var requestPermission: RequestPermissionFn?
+    var locationAuthorisation: LocationAuthorisationFn?
+    var locationCurrent: LocationCurrentFn?
+    var geofenceStart: GeofenceStartFn?
+    var geofenceStop: GeofenceStopFn?
+    var geofenceIsMonitoring: GeofenceIsMonitoringFn?
 }
 
 private func cKeychainGet(_ keyPtr: UnsafePointer<CChar>,
@@ -173,6 +308,47 @@ private func cRequestPermission() -> UInt8 {
     return granted ? 1 : 0
 }
 
+// All location callbacks are invoked from a Rust worker thread; touching CoreLocation or
+// the main queue from the main thread here would deadlock the permission dialog.
+private func cLocationAuthorisation() -> UInt8 {
+    if Thread.isMainThread { return LocationService.shared.authorizedAlways ? 1 : 0 }
+    let status = LocationService.shared.requestAlwaysAuthorization()
+    return status == .authorizedAlways ? 1 : 0
+}
+
+private func cLocationCurrent(_ latitude: UnsafeMutablePointer<Double>,
+                              _ longitude: UnsafeMutablePointer<Double>) -> UInt8 {
+    if Thread.isMainThread { return 2 }
+    switch LocationService.shared.requestOneShotLocation() {
+    case .success(let fix):
+        latitude.pointee = fix.coordinate.latitude
+        longitude.pointee = fix.coordinate.longitude
+        return 1
+    case .failure:
+        return 2
+    }
+}
+
+private func cGeofenceStart(_ latitude: Double, _ longitude: Double, _ triggerOnEntry: UInt8) -> UInt8 {
+    if Thread.isMainThread { return 0 }
+    let armed = LocationService.shared.startMonitoring(
+        latitude: latitude, longitude: longitude, requestInitialState: triggerOnEntry != 0)
+    return armed ? 1 : 0
+}
+
+private func cGeofenceStop() -> UInt8 {
+    if Thread.isMainThread { return 0 }
+    LocationService.shared.stopMonitoring()
+    return 1
+}
+
+private func cGeofenceIsMonitoring() -> UInt8 {
+    return LocationService.shared.isMonitoringCompany ? 1 : 0
+}
+
+@_silgen_name("snackpilot_cmp_ios_on_geofence_event")
+private func snackpilot_cmp_ios_on_geofence_event(_ inside: UInt8)
+
 @_silgen_name("snackpilot_cmp_ios_register_host")
 private func snackpilot_cmp_ios_register_host(_ table: UnsafePointer<IosHostTable>) -> UInt8
 
@@ -180,13 +356,21 @@ enum IosHostBridge {
     /// Called once from `SnackPilotApp.init` before the Kotlin controller starts the bridge.
     static func register() {
         NotificationService.shared.configure()
+        LocationService.shared.onRegionEvent = { inside in
+            snackpilot_cmp_ios_on_geofence_event(inside ? 1 : 0)
+        }
         var table = IosHostTable(
-            size: 6,
+            size: 11,
             keychainGet: cKeychainGet,
             keychainSet: cKeychainSet,
             keychainDelete: cKeychainDelete,
             notify: cNotify,
-            requestPermission: cRequestPermission
+            requestPermission: cRequestPermission,
+            locationAuthorisation: cLocationAuthorisation,
+            locationCurrent: cLocationCurrent,
+            geofenceStart: cGeofenceStart,
+            geofenceStop: cGeofenceStop,
+            geofenceIsMonitoring: cGeofenceIsMonitoring
         )
         let ok = snackpilot_cmp_ios_register_host(&table)
         if ok == 0 {
