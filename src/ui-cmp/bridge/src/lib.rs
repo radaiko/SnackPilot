@@ -8,18 +8,115 @@
 //! C ABI, where the JVM-oriented Kotlin bindings do not apply: one protocol, one parser, and the
 //! same bytes on both platforms. Serialization stays in Rust.
 
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
 use snackpilot_core::domain::MenuItem;
 use snackpilot_core::domain::OrdersSplit;
+use snackpilot_core::notify::NotificationCommand;
 use snackpilot_model::{
-    format_date_long, format_eur, format_time, AppModel, BillingSource, EntrySource, FakePlatform,
-    ThemePreference,
+    format_date_long, format_eur, format_time, AppModel, BillingSource, Capabilities, EntrySource,
+    FakePlatform, HandoffOutcome, LocationFix, Platform, PlatformError, SupportEmail,
+    ThemePreference, UpdateHostInfo, VerifiedManifest, VerifiedUpdate,
 };
 
 uniffi::setup_scaffolding!();
+
+/// The host's secure credential storage, implemented by the platform shell (Android keystore,
+/// iOS keychain). Only the four v1 slots cross this boundary (`gourmet_username`, ...): value and
+/// key are plain strings, and no credential is ever written to the storage directory.
+#[uniffi::export(with_foreign)]
+pub trait HostCredentials: Send + Sync {
+    fn get_credential(&self, key: String) -> Result<Option<String>, BridgeError>;
+    fn save_credential(&self, key: String, value: String) -> Result<(), BridgeError>;
+    fn clear_credential(&self, key: String) -> Result<(), BridgeError>;
+}
+
+/// The model's `Platform` with the credential slots backed by the host and everything else
+/// still on the fake. Android shells use this to persist logins across restarts; the iOS raw
+/// C ABI keeps the fake until a callback vtable exists there.
+struct CredentialPlatform {
+    inner: Arc<dyn Platform>,
+    store: Arc<dyn HostCredentials>,
+}
+
+impl Platform for CredentialPlatform {
+    fn get_credential(&self, key: &str) -> Result<Option<String>, PlatformError> {
+        self.store
+            .get_credential(key.to_string())
+            .map_err(|e| PlatformError::Storage(e.to_string()))
+    }
+
+    fn save_credential(&self, key: &str, value: &str) -> Result<(), PlatformError> {
+        self.store
+            .save_credential(key.to_string(), value.to_string())
+            .map_err(|e| PlatformError::Storage(e.to_string()))
+    }
+
+    fn clear_credential(&self, key: &str) -> Result<(), PlatformError> {
+        self.store
+            .clear_credential(key.to_string())
+            .map_err(|e| PlatformError::Storage(e.to_string()))
+    }
+
+    fn notify(&self, command: NotificationCommand) -> Result<(), PlatformError> {
+        self.inner.notify(command)
+    }
+    fn request_notification_permission(&self) -> Result<bool, PlatformError> {
+        self.inner.request_notification_permission()
+    }
+    fn request_location_authorisation(&self) -> Result<bool, PlatformError> {
+        self.inner.request_location_authorisation()
+    }
+    fn current_location(&self) -> Result<Option<LocationFix>, PlatformError> {
+        self.inner.current_location()
+    }
+    fn start_geofence(&self, trigger_on_entry: bool) -> Result<(), PlatformError> {
+        self.inner.start_geofence(trigger_on_entry)
+    }
+    fn stop_geofence(&self) -> Result<(), PlatformError> {
+        self.inner.stop_geofence()
+    }
+    fn is_geofence_monitoring(&self) -> Result<bool, PlatformError> {
+        self.inner.is_geofence_monitoring()
+    }
+    fn register_background_sync(&self) -> Result<(), PlatformError> {
+        self.inner.register_background_sync()
+    }
+    fn track(&self, event: &str, props: HashMap<String, String>) -> Result<(), PlatformError> {
+        self.inner.track(event, props)
+    }
+    fn set_app_icon(&self, accent: &str) -> Result<(), PlatformError> {
+        self.inner.set_app_icon(accent)
+    }
+    fn open_app_settings(&self) -> Result<(), PlatformError> {
+        self.inner.open_app_settings()
+    }
+    fn compose_email(&self, email: SupportEmail) -> Result<(), PlatformError> {
+        self.inner.compose_email(email)
+    }
+    fn capabilities(&self) -> Capabilities {
+        self.inner.capabilities()
+    }
+    fn update_target(&self) -> Option<UpdateHostInfo> {
+        self.inner.update_target()
+    }
+    fn update_staging_dir(&self, version: &str) -> Result<PathBuf, PlatformError> {
+        self.inner.update_staging_dir(version)
+    }
+    fn verify_update_artifact(
+        &self,
+        artifact: &Path,
+        manifest: &VerifiedManifest,
+    ) -> Result<VerifiedUpdate, PlatformError> {
+        self.inner.verify_update_artifact(artifact, manifest)
+    }
+    fn hand_off_update(&self, update: &VerifiedUpdate) -> Result<HandoffOutcome, PlatformError> {
+        self.inner.hand_off_update(update)
+    }
+}
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum BridgeError {
@@ -543,6 +640,27 @@ impl Bridge {
             .map_err(|e| BridgeError::new(e.to_string()))?;
         // The local half of the launch order (lifecycle.rs `bootstrap`): cached snapshots and a
         // selected day, so the first frame shows the last state without touching the network.
+        model.bootstrap_local();
+        Ok(Arc::new(Self {
+            model: Arc::new(model),
+            fake,
+        }))
+    }
+
+    /// Same as [`Bridge::new`], with the credential slots backed by the host's secure storage so
+    /// a saved login survives a process restart (the model's auto-login runs on launch).
+    #[uniffi::constructor]
+    pub fn new_with_credentials(
+        storage_dir: String,
+        credentials: Arc<dyn HostCredentials>,
+    ) -> Result<Arc<Self>, BridgeError> {
+        let fake = Arc::new(FakePlatform::default());
+        let platform: Arc<dyn Platform> = Arc::new(CredentialPlatform {
+            inner: fake.clone(),
+            store: credentials,
+        });
+        let model = AppModel::new(PathBuf::from(storage_dir), platform)
+            .map_err(|e| BridgeError::new(e.to_string()))?;
         model.bootstrap_local();
         Ok(Arc::new(Self {
             model: Arc::new(model),

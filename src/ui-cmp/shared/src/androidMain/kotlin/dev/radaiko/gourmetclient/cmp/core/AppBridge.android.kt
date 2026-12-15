@@ -19,6 +19,16 @@ import uniffi.snackpilot_cmp_bridge.Bridge
 actual fun createBridge(storageDir: String): AppBridge =
     JnaBridgeAndroid(Bridge(storageDir).also { it.bootstrapDeferred() })
 
+/**
+ * The Android host's bridge: credentials live in the Keystore-backed store, so a saved login
+ * survives a process restart and the model's launch auto-login restores the session.
+ */
+fun createAndroidBridge(storageDir: String, context: android.content.Context): AppBridge =
+    JnaBridgeAndroid(
+        Bridge.newWithCredentials(storageDir, AndroidCredentialStore(context))
+            .also { it.bootstrapDeferred() }
+    )
+
 internal class JnaBridgeAndroid(private val bridge: Bridge) : AppBridge {
     override fun bootstrapSettled(): Boolean = bridge.bootstrapSettled()
 
