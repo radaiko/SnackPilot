@@ -65,6 +65,26 @@ fn a_fresh_directory_stays_on_the_login_form_after_bootstrap() {
     assert_eq!(v["saved_username"], "");
 }
 
+#[test]
+fn a_tapped_notifications_screen_is_drained_once_and_routes_the_tab() {
+    snackpilot_cmp_bridge::bridge_set_pending_screen("/(tabs)/orders".into());
+    assert_eq!(
+        snackpilot_cmp_bridge::bridge_take_pending_screen(),
+        "/(tabs)/orders"
+    );
+    assert_eq!(
+        snackpilot_cmp_bridge::bridge_take_pending_screen(),
+        "",
+        "a pending screen is consumed once"
+    );
+    let dir = tempfile::tempdir().expect("tempdir");
+    let bridge = Bridge::new(dir_string(&dir)).expect("bridge");
+    assert_eq!(bridge.open_screen("/(tabs)/billing".into()), "billing");
+    assert_eq!(bridge.open_screen("/(tabs)/orders".into()), "orders");
+    assert_eq!(bridge.open_screen("/(tabs)/settings".into()), "settings");
+    assert_eq!(bridge.open_screen("/somewhere-unknown".into()), "menus");
+}
+
 struct SharedStore(std::sync::Mutex<std::collections::HashMap<String, String>>);
 
 impl snackpilot_cmp_bridge::HostPlatform for SharedStore {

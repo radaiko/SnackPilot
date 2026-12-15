@@ -96,6 +96,11 @@ background checks / Enter-Exit handling. Emulator validation covers launch/build
 flow; WorkManager execution and a boot/geofence broadcast while the process is dead remain to be
 exercised on a device.
 
+Notification taps: both hosts store a tapped notification's `screen` in the bridge
+(`snackpilot.screen` intent extra on Android, `didReceive` on iOS); the Compose loop drains it,
+routes it through the model's `open_screen` and selects the mapped tab. Covered by a Rust bridge
+test; the Android host intent size is covered by a compile, a runtime tap remains a device test.
+
 ## Not done
 
 - `FakePlatform` in the bridge: **Android** credentials, notifications and location are real
