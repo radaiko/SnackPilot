@@ -29,8 +29,12 @@ targets:
       base:
         # Interim bundle id while the port lives beside the shipping app.
         PRODUCT_BUNDLE_IDENTIFIER: dev.radaiko.gourmetclient.cmp
-        CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
+        # Ad-hoc signing is simulator-only and is what fixes the Keychain: an unsigned binary
+        # gets SecItemAdd -34018 (errSecMissingEntitlement) on the simulator (see the shipping
+        # app's project.yml). No entitlements file is needed under ad-hoc signing.
+        "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "YES"
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)
           - $(SRCROOT)/../shared/build/bin/iosSimulatorArm64/debugFramework
