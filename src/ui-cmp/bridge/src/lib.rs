@@ -74,6 +74,8 @@ pub trait HostPlatform: Send + Sync {
     fn open_app_settings(&self) -> Result<(), BridgeError>;
     /// Schedule the periodic OS background refresh task (Android: WorkManager).
     fn register_background_sync(&self) -> Result<(), BridgeError>;
+    /// Fire-and-forget analytics event; `props_json` is a JSON object of string properties.
+    fn track(&self, event: String, props_json: String) -> Result<(), BridgeError>;
 }
 
 /// Function table the iOS host registers at launch (Swift `HostBridge.swift`), the same shape as
@@ -113,9 +115,11 @@ pub struct IosHostTable {
     pub background_sync: Option<extern "C" fn() -> u8>,
     pub open_email: Option<extern "C" fn(*const c_char, *const c_char, *const c_char) -> u8>,
     pub open_app_settings: Option<extern "C" fn() -> u8>,
+    /// Fire-and-forget analytics; second argument is a JSON object of string properties.
+    pub track: Option<extern "C" fn(*const c_char, *const c_char) -> u8>,
 }
 
-const IOS_HOST_TABLE_SIZE: u32 = 14;
+const IOS_HOST_TABLE_SIZE: u32 = 15;
 
 static IOS_HOST: OnceLock<IosHostTable> = OnceLock::new();
 
@@ -287,6 +291,16 @@ impl HostPlatform for IosHostPlatform {
 
     fn register_background_sync(&self) -> Result<(), BridgeError> {
         Err(BridgeError::new("iOS background sync uses the host table"))
+    }
+
+    fn track(&self, event: String, props_json: String) -> Result<(), BridgeError> {
+        let track = self.0.track.ok_or_else(|| BridgeError::new("no track"))?;
+        let event = cstr(&event)?;
+        let props = cstr(&props_json)?;
+        if track(event.as_ptr(), props.as_ptr()) == 0 {
+            return Err(BridgeError::new("track failed"));
+        }
+        Ok(())
     }
 }
 
@@ -545,7 +559,10 @@ impl Platform for CredentialPlatform {
             .map_err(|e| PlatformError::System(e.to_string()))
     }
     fn track(&self, event: &str, props: HashMap<String, String>) -> Result<(), PlatformError> {
-        self.inner.track(event, props)
+        let props_json = serde_json::to_string(&props).unwrap_or_else(|_| "{}".to_string());
+        self.store
+            .track(event.to_string(), props_json)
+            .map_err(|e| PlatformError::System(e.to_string()))
     }
     fn set_app_icon(&self, accent: &str) -> Result<(), PlatformError> {
         self.inner.set_app_icon(accent)

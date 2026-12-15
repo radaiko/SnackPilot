@@ -158,6 +158,13 @@ impl snackpilot_cmp_bridge::HostPlatform for SharedStore {
     fn register_background_sync(&self) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
         Ok(())
     }
+    fn track(
+        &self,
+        _event: String,
+        _props_json: String,
+    ) -> Result<(), snackpilot_cmp_bridge::BridgeError> {
+        Ok(())
+    }
 }
 
 #[test]

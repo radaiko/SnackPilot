@@ -441,6 +441,53 @@ private func cOpenAppSettings() -> UInt8 {
     return 1
 }
 
+/// Anonymous Aptabase event, same app key and self-hosted endpoint as the shipping app; the key
+/// ships in the binary and is not a secret. Strictly fire-and-forget on a background session.
+private let analyticsSessionId: String = {
+    let epochSeconds = Int(Date().timeIntervalSince1970)
+    let random = Int.random(in: 0...99_999_999)
+    return String(format: "%d%08d", epochSeconds, random)
+}()
+
+private func cTrack(_ eventPtr: UnsafePointer<CChar>, _ propsPtr: UnsafePointer<CChar>) -> UInt8 {
+    let event = String(cString: eventPtr)
+    guard !event.isEmpty else { return 0 }
+    let propsJson = String(cString: propsPtr)
+    let props = (try? JSONSerialization.jsonObject(with: Data(propsJson.utf8))) as? [String: Any] ?? [:]
+    let info = Bundle.main.infoDictionary
+    let version = (info?["CFBundleShortVersionString"] as? String) ?? "0"
+    let systemProps: [String: Any] = [
+        "locale": Locale.current.identifier,
+        "osName": "iOS",
+        "osVersion": UIDevice.current.systemVersion,
+        "deviceModel": UIDevice.current.model,
+        "isDebug": false,
+        "appVersion": version,
+        "sdkVersion": "snackpilot-cmp@1.0.0",
+    ]
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    let payload: [String: Any] = [
+        "timestamp": formatter.string(from: Date()),
+        "sessionId": analyticsSessionId,
+        "eventName": event,
+        "systemProps": systemProps,
+        "props": props,
+    ]
+    guard let body = try? JSONSerialization.data(withJSONObject: [payload]),
+          let url = URL(string: "https://hetzner-server-1.ibex-dory.ts.net/api/v0/events") else {
+        return 1
+    }
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.timeoutInterval = 5
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue("A-SH-1116712922", forHTTPHeaderField: "App-Key")
+    request.httpBody = body
+    URLSession.shared.dataTask(with: request) { _, _, _ in }.resume()
+    return 1
+}
+
 @_silgen_name("snackpilot_cmp_ios_set_pending_screen")
 private func snackpilot_cmp_ios_set_pending_screen(_ screen: UnsafePointer<CChar>?)
 
@@ -459,7 +506,7 @@ enum IosHostBridge {
             snackpilot_cmp_ios_on_geofence_event(inside ? 1 : 0)
         }
         var table = IosHostTable(
-            size: 14,
+            size: 15,
             keychainGet: cKeychainGet,
             keychainSet: cKeychainSet,
             keychainDelete: cKeychainDelete,
@@ -472,7 +519,8 @@ enum IosHostBridge {
             geofenceIsMonitoring: cGeofenceIsMonitoring,
             backgroundSync: cBackgroundSync,
             openEmail: cOpenEmail,
-            openAppSettings: cOpenAppSettings
+            openAppSettings: cOpenAppSettings,
+            track: cTrack
         )
         let ok = snackpilot_cmp_ios_register_host(&table)
         if ok == 0 {

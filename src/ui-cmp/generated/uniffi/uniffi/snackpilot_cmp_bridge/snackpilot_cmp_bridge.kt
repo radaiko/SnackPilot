@@ -696,7 +696,10 @@ internal interface UniffiCallbackInterfaceHostPlatformMethod12 : com.sun.jna.Cal
 internal interface UniffiCallbackInterfaceHostPlatformMethod13 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
 }
-@Structure.FieldOrder("getCredential", "saveCredential", "clearCredential", "notify", "supportsNotifications", "requestNotificationPermission", "requestLocationAuthorisation", "currentLocation", "startGeofence", "stopGeofence", "isGeofenceMonitoring", "composeEmail", "openAppSettings", "registerBackgroundSync", "uniffiFree")
+internal interface UniffiCallbackInterfaceHostPlatformMethod14 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`event`: RustBuffer.ByValue,`propsJson`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("getCredential", "saveCredential", "clearCredential", "notify", "supportsNotifications", "requestNotificationPermission", "requestLocationAuthorisation", "currentLocation", "startGeofence", "stopGeofence", "isGeofenceMonitoring", "composeEmail", "openAppSettings", "registerBackgroundSync", "track", "uniffiFree")
 internal open class UniffiVTableCallbackInterfaceHostPlatform(
     @JvmField internal var `getCredential`: UniffiCallbackInterfaceHostPlatformMethod0? = null,
     @JvmField internal var `saveCredential`: UniffiCallbackInterfaceHostPlatformMethod1? = null,
@@ -712,6 +715,7 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
     @JvmField internal var `composeEmail`: UniffiCallbackInterfaceHostPlatformMethod11? = null,
     @JvmField internal var `openAppSettings`: UniffiCallbackInterfaceHostPlatformMethod12? = null,
     @JvmField internal var `registerBackgroundSync`: UniffiCallbackInterfaceHostPlatformMethod13? = null,
+    @JvmField internal var `track`: UniffiCallbackInterfaceHostPlatformMethod14? = null,
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
 ) : Structure() {
     class UniffiByValue(
@@ -729,8 +733,9 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
         `composeEmail`: UniffiCallbackInterfaceHostPlatformMethod11? = null,
         `openAppSettings`: UniffiCallbackInterfaceHostPlatformMethod12? = null,
         `registerBackgroundSync`: UniffiCallbackInterfaceHostPlatformMethod13? = null,
+        `track`: UniffiCallbackInterfaceHostPlatformMethod14? = null,
         `uniffiFree`: UniffiCallbackInterfaceFree? = null,
-    ): UniffiVTableCallbackInterfaceHostPlatform(`getCredential`,`saveCredential`,`clearCredential`,`notify`,`supportsNotifications`,`requestNotificationPermission`,`requestLocationAuthorisation`,`currentLocation`,`startGeofence`,`stopGeofence`,`isGeofenceMonitoring`,`composeEmail`,`openAppSettings`,`registerBackgroundSync`,`uniffiFree`,), Structure.ByValue
+    ): UniffiVTableCallbackInterfaceHostPlatform(`getCredential`,`saveCredential`,`clearCredential`,`notify`,`supportsNotifications`,`requestNotificationPermission`,`requestLocationAuthorisation`,`currentLocation`,`startGeofence`,`stopGeofence`,`isGeofenceMonitoring`,`composeEmail`,`openAppSettings`,`registerBackgroundSync`,`track`,`uniffiFree`,), Structure.ByValue
 
    internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceHostPlatform) {
         `getCredential` = other.`getCredential`
@@ -747,10 +752,13 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
         `composeEmail` = other.`composeEmail`
         `openAppSettings` = other.`openAppSettings`
         `registerBackgroundSync` = other.`registerBackgroundSync`
+        `track` = other.`track`
         `uniffiFree` = other.`uniffiFree`
     }
 
 }
+
+
 
 
 
@@ -1160,6 +1168,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_register_background_sync(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_track(`ptr`: Pointer,`event`: RustBuffer.ByValue,`propsJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_activate_log(`hours`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_appearance_view_json(uniffi_out_err: UniffiRustCallStatus, 
@@ -1552,6 +1562,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_register_background_sync(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_track(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new_with_credentials(
@@ -1865,6 +1877,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_register_background_sync() != 36892.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_hostplatform_track() != 28658.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_constructor_bridge_new() != 42103.toShort()) {
@@ -3254,6 +3269,11 @@ public interface HostPlatform {
      */
     fun `registerBackgroundSync`()
     
+    /**
+     * Fire-and-forget analytics event; `props_json` is a JSON object of string properties.
+     */
+    fun `track`(`event`: kotlin.String, `propsJson`: kotlin.String)
+    
     companion object
 }
 
@@ -3545,6 +3565,21 @@ open class HostPlatformImpl: Disposable, AutoCloseable, HostPlatform {
     
 
     
+    /**
+     * Fire-and-forget analytics event; `props_json` is a JSON object of string properties.
+     */
+    @Throws(BridgeException::class)override fun `track`(`event`: kotlin.String, `propsJson`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_hostplatform_track(
+        it, FfiConverterString.lower(`event`),FfiConverterString.lower(`propsJson`),_status)
+}
+    }
+    
+    
+
+    
 
     
     
@@ -3822,6 +3857,24 @@ internal object uniffiCallbackInterfaceHostPlatform {
             )
         }
     }
+    internal object `track`: UniffiCallbackInterfaceHostPlatformMethod14 {
+        override fun callback(`uniffiHandle`: Long,`event`: RustBuffer.ByValue,`propsJson`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHostPlatform.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`track`(
+                    FfiConverterString.lift(`event`),
+                    FfiConverterString.lift(`propsJson`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: BridgeException -> FfiConverterTypeBridgeError.lower(e) }
+            )
+        }
+    }
 
     internal object uniffiFree: UniffiCallbackInterfaceFree {
         override fun callback(handle: Long) {
@@ -3844,6 +3897,7 @@ internal object uniffiCallbackInterfaceHostPlatform {
         `composeEmail`,
         `openAppSettings`,
         `registerBackgroundSync`,
+        `track`,
         uniffiFree,
     )
 

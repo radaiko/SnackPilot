@@ -10,11 +10,20 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.net.Uri
 import android.os.Build
 import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -244,6 +253,76 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
     override fun registerBackgroundSync() {
         CmpBackgroundSync.schedule(app)
     }
+
+    // ---- analytics (self-hosted Aptabase, anonymous, fire-and-forget) ----
+
+    /** Same app key and host as the shipping app; the key ships in the binary, never a secret. */
+    private val analyticsSessionId: String by lazy {
+        val epochSeconds = System.currentTimeMillis() / 1000
+        val random = (0..99_999_999).random().toString().padStart(8, '0')
+        "$epochSeconds$random"
+    }
+
+    override fun track(event: String, propsJson: String) {
+        if (event.isEmpty()) return
+        val context = app.applicationContext
+        val systemProps = JSONObject().apply {
+            put("locale", Locale.getDefault().toLanguageTag())
+            put("osName", "Android")
+            put("osVersion", Build.VERSION.RELEASE ?: "")
+            put("deviceModel", Build.MODEL ?: "")
+            put(
+                "isDebug",
+                (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+            )
+            put(
+                "appVersion",
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0",
+            )
+            put("sdkVersion", "snackpilot-cmp@1.0.0")
+        }
+        val props = try {
+            JSONObject(propsJson)
+        } catch (_: Throwable) {
+            JSONObject()
+        }
+        val body = JSONArray().put(
+            JSONObject().apply {
+                put("timestamp", isoUtcNow())
+                put("sessionId", analyticsSessionId)
+                put("eventName", event)
+                put("systemProps", systemProps)
+                put("props", props)
+            }
+        ).toString()
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL("https://hetzner-server-1.ibex-dory.ts.net/api/v0/events")
+                    .openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setRequestProperty("App-Key", "A-SH-1116712922")
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                connection.responseCode
+            } catch (_: Throwable) {
+                // Analytics is strictly fire-and-forget and must never block or crash the app.
+            } finally {
+                connection?.disconnect()
+            }
+        }.apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun isoUtcNow(): String =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date())
 
     // ---- notifications ----
 
