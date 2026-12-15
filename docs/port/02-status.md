@@ -143,6 +143,8 @@ test; the Android host intent size is covered by a compile, a runtime tap remain
   launches on device `00008150-000E2DDA1A40401C` through `xcrun devicectl`. The Xcode project
   must open once on the Mac and automatic signing must have a valid profile; the phone must be
   connected, trusted, unlocked and in Developer Mode.
-- Agent invocation: `ios_bootstrap(repo="cmp-ios-device")`. This shim has not been run by the
-  dev agent: the dev profile's standing boundary forbids touching the owner's physical iPhone
-  and doing signing/provisioning work. Enable that boundary explicitly before using it.
+- Agent invocation: `ios_bootstrap(repo="cmp-ios-device")`. With the owner's explicit
+  permission for SnackPilot, bootstrap `i20261215192753` built Release, installed and launched
+  `dev.radaiko.gourmetclient.cmp` on the physical iPhone 17 Pro; a screenshot captured through
+  `physical-devices` confirmed the running settings screen (`Kantine-Zugangsdaten`). Keep the
+  unlock/connected/Developer Mode preconditions; the permission is limited to SnackPilot.
