@@ -7,7 +7,7 @@
 | Rust bridge (`src/ui-cmp/bridge`) | green — 25 tests over login, menus, orders, billing, settings, appearance, automaten login, notifications |
 | Desktop (Compose/JVM) | green — `:shared:desktopTest`, 49 tests over all nine screens |
 | iOS (Kotlin/Native + Swift host) | build, install, launch green; Maestro flow 65 steps from cold start through every screen |
-| Android (Kotlin/JVM + JNI bridge) | build, install, launch green on VM 114 emulator `ci34` (Android 14 x86_64); Maestro flow 22/22 on `2c29f75`; full flow `maestro/full.yaml` 40/40 on `707711e` (APK of `eb376d9`); manual check of menus, orders, billing, settings and notifications passed on that build |
+| Android (Kotlin/JVM + JNI bridge) | build, install, launch green on VM 114 emulator `ci34` (Android 14 x86_64); Maestro flow 22/22 on `2c29f75`; full flow `maestro/full.yaml` 40/40 on `707711e` (APK of `eb376d9`); credentials in Android Keystore since `f960c2d` — login then force-stop + relaunch restores the Menüplan on the emulator; manual check of menus, orders, billing, settings and notifications passed |
 
 ## iOS
 
@@ -80,16 +80,15 @@ onto the VM. A spike-sized tree uploads fine; a repository-sized one does not.
 
 ## Not done
 
-- `FakePlatform` in the bridge: credentials, notifications, location, permission prompts and the
-  mail composer still come from the model's fake, not from the host. The screens work against it;
-  a real device would need the platform trait implemented on each host.
+- `FakePlatform` in the bridge: **Android** credentials are now real (Keystore-backed
+  `HostCredentials`, `Bridge::new_with_credentials`); notifications, location, permission prompts,
+  geofence, app icon, mail composer and capabilities still come from the fake. **iOS** stays fully
+  on the fake: the callback interface does not cross the raw C ABI there yet.
 - Android: punch-hole / cutout geometry (the emulator has no hole punch; the safeDrawing +
   `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` path is only structurally in place) and other emulator
   configurations.
-- Credential persistence across process restarts on device: the bridge's `FakePlatform` keeps
-  credentials in memory, so a relaunch shows the login form. The launch order now runs
-  (`bootstrap_local` at bridge creation, `bootstrap_deferred` off-thread, UI polls
-  `bootstrapSettled`), and the model's auto-login path is covered by bridge tests; a real host
-  platform (secure storage) is still needed before relaunch-restore works on a device.
+- Credential persistence: Android is done (verified on the emulator: login → force-stop →
+  relaunch → Menüplan). iOS keeps credentials in the fake's memory and shows the login form after
+  a relaunch until a host credential callback exists for the C ABI path.
 - The final swap: the shipping gpui app in `src/ui`, the bundle/package id and the generated
   projects are untouched.
