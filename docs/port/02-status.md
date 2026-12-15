@@ -89,9 +89,12 @@ Snapshot transfer and nested builds are in place via ops's authenticated helper
 (`com.google.android.gms:play-services-location:21.3.0`, approved by the owner): the host asks
 for fine then background location, fetches a high-accuracy fix through
 FusedLocationProviderClient, registers the 500 m geofence and a receiver forwards enter/exit to
-the model's bridge event. The receiver has no bridge in a fresh headless process, so an event
-that starts the process is currently dropped (the shipping app runs headless background checks
-for that case).
+the model's bridge event. WorkManager (`androidx.work:work-runtime-ktx:2.10.0`, approved) schedules
+a 15-minute periodic background check re-armed on launch and boot; the worker and a geofence
+receiver in a fresh process build a headless bridge over the same storage and run the model's
+background checks / Enter-Exit handling. Emulator validation covers launch/build and the full
+flow; WorkManager execution and a boot/geofence broadcast while the process is dead remain to be
+exercised on a device.
 
 ## Not done
 
