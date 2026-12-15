@@ -137,15 +137,15 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     var authorizedAlways: Bool {
-        onMain { manager.authorizationStatus == .authorizedAlways }
+        onMain { self.manager.authorizationStatus == .authorizedAlways }
     }
 
     func requestAlwaysAuthorization() -> CLAuthorizationStatus {
-        let current: CLAuthorizationStatus = onMain { manager.authorizationStatus }
+        let current: CLAuthorizationStatus = onMain { self.manager.authorizationStatus }
         guard current == .notDetermined else { return current }
         let sem = DispatchSemaphore(value: 0)
         authWait = sem
-        onMain { manager.requestAlwaysAuthorization() }
+        onMain { self.manager.requestAlwaysAuthorization() }
         _ = sem.wait(timeout: .now() + 120)
         return authResult ?? current
     }
@@ -153,7 +153,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     func requestOneShotLocation() -> Result<CLLocation, Error> {
         let sem = DispatchSemaphore(value: 0)
         fixWait = sem
-        onMain { manager.requestLocation() }
+        onMain { self.manager.requestLocation() }
         guard sem.wait(timeout: .now() + 30) == .success else {
             return .failure(NSError(domain: "SnackPilot", code: 1,
                                     userInfo: [NSLocalizedDescriptionKey: "location timeout"]))
@@ -163,32 +163,32 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     var isMonitoringCompany: Bool {
-        onMain { manager.monitoredRegions.contains { $0.identifier == Self.regionId } }
+        onMain { self.manager.monitoredRegions.contains { $0.identifier == Self.regionId } }
     }
 
     func startMonitoring(latitude: Double, longitude: Double, requestInitialState: Bool) -> Bool {
         onMain {
             guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self),
-                  manager.authorizationStatus == .authorizedAlways else { return false }
-            if isMonitoringCompany { return true }
+                  self.manager.authorizationStatus == .authorizedAlways else { return false }
+            if self.isMonitoringCompany { return true }
             let region = CLCircularRegion(
                 center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
                 radius: Self.radiusM, identifier: Self.regionId)
             region.notifyOnEntry = true
             region.notifyOnExit = true
-            manager.startMonitoring(for: region)
+            self.manager.startMonitoring(for: region)
             if requestInitialState {
-                pendingInitialStateRegionId = Self.regionId
-                manager.requestState(for: region)
+                self.pendingInitialStateRegionId = Self.regionId
+                self.manager.requestState(for: region)
             }
-            return isMonitoringCompany
+            return self.isMonitoringCompany
         }
     }
 
     func stopMonitoring() {
         onMain {
-            for region in manager.monitoredRegions where region.identifier == Self.regionId {
-                manager.stopMonitoring(for: region)
+            for region in self.manager.monitoredRegions where region.identifier == Self.regionId {
+                self.manager.stopMonitoring(for: region)
             }
         }
     }
