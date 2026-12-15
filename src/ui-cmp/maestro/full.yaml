@@ -89,8 +89,25 @@ appId: dev.radaiko.gourmetclient.cmp
       text: "Aktuellen Standort als Firmenstandort setzen"
     direction: DOWN
 - tapOn: "Aktuellen Standort als Firmenstandort setzen"
-- assertVisible: "Standort konnte nicht ermittelt werden."
+# Real Play Services location: foreground then background permission dialogs; an emulator
+# without a fix still answers with the model's error alert.
+- tapOn:
+    text: "While using the app"
+    optional: true
+- tapOn:
+    text: "Allow all the time"
+    optional: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- assertVisible:
+    text: "Firmenstandort (gesetzt|gespeichert).*|Der Firmenstandort ist gespeichert.*"
 - tapOn: "OK"
+- scrollUntilVisible:
+    element:
+      text: "Standort entfernen"
+    direction: DOWN
+- assertVisible: "Standort entfernen"
 - scrollUntilVisible:
     element:
       text: "12 Stunden"
