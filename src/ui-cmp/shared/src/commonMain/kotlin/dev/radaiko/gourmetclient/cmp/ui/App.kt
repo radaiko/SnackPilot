@@ -17,6 +17,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,6 +71,17 @@ fun App(
         automaten = bridge.automatenLoginView()
         appearance = bridge.appearanceView()
         notifications = bridge.notificationsView()
+    }
+
+    // The deferred launch half (saved-credentials auto-login, broadcast, permission, geofence)
+    // runs off the UI thread in the model; refresh as it settles so a restored session replaces
+    // the login form and cached data fills in.
+    LaunchedEffect(bridge) {
+        while (!bridge.bootstrapSettled()) {
+            refresh()
+            delay(200)
+        }
+        refresh()
     }
 
     // Darstellung (`01-screen-map.md` §7): the model owns the preference and the two presets;

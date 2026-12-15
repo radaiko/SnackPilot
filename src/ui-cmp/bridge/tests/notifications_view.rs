@@ -32,7 +32,10 @@ fn a_fresh_bridge_has_the_reminder_off_twelve_chips_and_an_inactive_log() {
     assert_eq!(labels.len(), 12, "hour 11-13 x 0/15/30/45");
     assert_eq!(labels.first(), Some(&"11:00"));
     assert_eq!(labels.last(), Some(&"13:45"));
-    assert_eq!(v["times"][0]["selected"], true, "the default chip is selected");
+    assert_eq!(
+        v["times"][0]["selected"], true,
+        "the default chip is selected"
+    );
     assert_eq!(v["company_location_set"], false);
     assert_eq!(v["log_active"], false);
     assert_eq!(v["log_expired"], false);
@@ -97,8 +100,8 @@ fn the_location_flow_sets_the_company_location_and_raises_its_alert_once() {
     );
 
     // The screen takes it once; the next view has no alert and the alert is not re-presented.
-    let taken: Value = serde_json::from_str(&bridge.take_alert_json().expect("alert"))
-        .expect("alert json");
+    let taken: Value =
+        serde_json::from_str(&bridge.take_alert_json().expect("alert")).expect("alert json");
     assert_eq!(taken["title"], "Gespeichert");
     assert_eq!(bridge.take_alert_json(), None);
     assert!(view(&bridge)["alert"].is_null());

@@ -47,5 +47,8 @@ fn a_failed_sign_in_keeps_the_saved_pair_for_prefill() {
     let v = view(&bridge);
     assert_eq!(v["saved_username"], "kantine");
     assert_eq!(v["saved_password"], "geheim");
-    assert_eq!(v["authenticated"], false, "the fake platform has no Ventopay session");
+    assert_eq!(
+        v["authenticated"], false,
+        "the fake platform has no Ventopay session"
+    );
 }

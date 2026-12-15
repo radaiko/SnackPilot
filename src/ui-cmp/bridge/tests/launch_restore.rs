@@ -1,0 +1,66 @@
+//! Launch order (`src/ui/model/src/lifecycle.rs`): the bridge runs `bootstrap_local` on creation
+//! and the deferred half off-thread; after logout keeps the credentials (v1 parity), the
+//! deferred half signs back in from them alone.
+
+use serde_json::Value;
+use snackpilot_cmp_bridge::Bridge;
+
+fn dir_string(dir: &tempfile::TempDir) -> String {
+    dir.path().to_string_lossy().into_owned()
+}
+
+fn login_view(bridge: &Bridge) -> Value {
+    serde_json::from_str(&bridge.login_view_json()).expect("login view")
+}
+
+#[test]
+fn the_deferred_half_signs_back_in_from_the_saved_credentials() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let bridge = Bridge::new(dir_string(&dir)).expect("bridge");
+    // The demo credentials are the only ones the fake platform accepts offline.
+    bridge
+        .login("demo".into(), "demo1234!".into())
+        .expect("demo login");
+    bridge.logout();
+    let after_logout = login_view(&bridge);
+    assert_eq!(after_logout["authenticated"], false);
+    assert_eq!(
+        after_logout["saved_username"], "demo",
+        "logout keeps credentials"
+    );
+    assert!(
+        !bridge.bootstrap_settled(),
+        "deferred half starts unsettled"
+    );
+
+    // The fake platform holds credentials in memory, so this stays on the same Bridge: the
+    // point under test is that the launch order runs the model's auto-login, not that a fake
+    // persists (the real hosts' platform stores them).
+    bridge.bootstrap_deferred();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !bridge.bootstrap_settled() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(bridge.bootstrap_settled(), "deferred bootstrap settles");
+    let restored = login_view(&bridge);
+    assert_eq!(
+        restored["authenticated"], true,
+        "auto-login restored the session"
+    );
+    assert_eq!(restored["demo_mode"], true);
+}
+
+#[test]
+fn a_fresh_directory_stays_on_the_login_form_after_bootstrap() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let bridge = Bridge::new(dir_string(&dir)).expect("bridge");
+    bridge.bootstrap_deferred();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !bridge.bootstrap_settled() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(bridge.bootstrap_settled());
+    let v = login_view(&bridge);
+    assert_eq!(v["authenticated"], false);
+    assert_eq!(v["saved_username"], "");
+}

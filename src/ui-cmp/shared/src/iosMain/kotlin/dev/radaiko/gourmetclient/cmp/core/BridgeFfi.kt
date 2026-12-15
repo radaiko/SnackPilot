@@ -40,6 +40,8 @@ import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_orders
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_select_day
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_orders_segment
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_start
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_deferred
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_settled
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_toggle
 import kotlinx.cinterop.CPointer
@@ -73,6 +75,19 @@ internal object BridgeFfi {
         val status = alloc<RustCallStatus>()
         uniffi_snackpilot_cmp_bridge_fn_func_bridge_start(rustBuffer(storageDir, status.ptr), status.ptr)
         checkStatus(status.ptr)
+    }
+
+    fun bootstrapDeferred() = memScoped {
+        val status = alloc<RustCallStatus>()
+        uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_deferred(status.ptr)
+        checkStatus(status.ptr)
+    }
+
+    fun bootstrapSettled(): Boolean = memScoped {
+        val status = alloc<RustCallStatus>()
+        val settled = uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_settled(status.ptr)
+        checkStatus(status.ptr)
+        settled
     }
 
     fun menusJson(): String = memScoped {

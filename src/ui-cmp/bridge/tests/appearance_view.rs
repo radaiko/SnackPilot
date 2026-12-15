@@ -40,7 +40,10 @@ fn a_fresh_bridge_picks_the_default_preset_on_both_sides() {
         let hex = selected(&v["light"], "snackpilot")[key]
             .as_str()
             .unwrap_or_else(|| panic!("{key} missing"));
-        assert!(hex.starts_with('#') && hex.len() == 7, "{key} is a hex colour: {hex}");
+        assert!(
+            hex.starts_with('#') && hex.len() == 7,
+            "{key} is a hex colour: {hex}"
+        );
     }
 }
 
@@ -69,7 +72,10 @@ fn choosing_a_preset_moves_the_selection_and_the_resolved_palette() {
     assert_eq!(selected(&after["dark"], other)["selected"], true);
     assert_eq!(selected(&after["dark"], "snackpilot")["selected"], false);
     assert_eq!(after["palette_dark"]["id"], other);
-    assert_eq!(after["palette_dark"]["accent"], selected(&after["dark"], other)["accent"]);
+    assert_eq!(
+        after["palette_dark"]["accent"],
+        selected(&after["dark"], other)["accent"]
+    );
     // The light side is untouched.
     assert_eq!(after["light_theme"], "snackpilot");
     assert_eq!(after["palette_light"]["id"], "snackpilot");

@@ -257,6 +257,19 @@ pub fn bridge_start(storage_dir: String) -> Result<(), BridgeError> {
         .map_err(|_| BridgeError::new("bridge is already initialised"))
 }
 
+/// Kick the network/permission half of the launch order (auto-login from saved credentials,
+/// broadcast refresh, notification permission, geofence restore) without blocking the caller.
+#[uniffi::export]
+pub fn bridge_bootstrap_deferred() -> Result<(), BridgeError> {
+    global()?.bootstrap_deferred();
+    Ok(())
+}
+
+#[uniffi::export]
+pub fn bridge_bootstrap_settled() -> Result<bool, BridgeError> {
+    Ok(global()?.bootstrap_settled())
+}
+
 /// What the Kantine login screen renders (`04-ui-ux.md` §3.5).
 #[derive(Debug, Serialize)]
 pub struct LoginView {
@@ -515,7 +528,7 @@ struct ItemView {
 /// *what* is shown is already the real model.
 #[derive(uniffi::Object)]
 pub struct Bridge {
-    model: AppModel,
+    model: Arc<AppModel>,
     /// The platform shim the port runs on. Held so a host can feed it the device location; on
     /// the real hosts this is where the native services get wired in.
     fake: Arc<FakePlatform>,
@@ -528,7 +541,25 @@ impl Bridge {
         let fake = Arc::new(FakePlatform::default());
         let model = AppModel::new(PathBuf::from(storage_dir), fake.clone())
             .map_err(|e| BridgeError::new(e.to_string()))?;
-        Ok(Arc::new(Self { model, fake }))
+        // The local half of the launch order (lifecycle.rs `bootstrap`): cached snapshots and a
+        // selected day, so the first frame shows the last state without touching the network.
+        model.bootstrap_local();
+        Ok(Arc::new(Self {
+            model: Arc::new(model),
+            fake,
+        }))
+    }
+
+    /// The deferred half of the launch order: broadcast, permission, geofence restore, saved-
+    /// credentials auto-login. Runs off the caller's thread; the UI refreshes when it settles.
+    pub fn bootstrap_deferred(&self) {
+        let model = self.model.clone();
+        std::thread::spawn(move || model.bootstrap_deferred());
+    }
+
+    /// Whether the deferred launch work has settled (lifecycle.rs `launch_settled`).
+    pub fn bootstrap_settled(&self) -> bool {
+        self.model.state().launch_settled
     }
 
     /// The device fix the platform shim reports (§3.8's "Aktuellen Standort setzen").
@@ -688,10 +719,12 @@ impl Bridge {
     pub fn notifications_view_json(&self) -> String {
         use snackpilot_model::format_clock;
         let state = self.model.state();
-        let current = state.reminder_time.unwrap_or(snackpilot_model::ReminderTime {
-            hour: snackpilot_model::REMINDER_PICKER_DEFAULT_HOUR,
-            minute: snackpilot_model::REMINDER_PICKER_DEFAULT_MINUTE,
-        });
+        let current = state
+            .reminder_time
+            .unwrap_or(snackpilot_model::ReminderTime {
+                hour: snackpilot_model::REMINDER_PICKER_DEFAULT_HOUR,
+                minute: snackpilot_model::REMINDER_PICKER_DEFAULT_MINUTE,
+            });
         let mut times = Vec::new();
         for hour in 11u8..=13 {
             for minute in [0u8, 15, 30, 45] {
@@ -815,7 +848,10 @@ impl Bridge {
         let kantine_hint = if state.gourmet_authenticated {
             format!(
                 "Angemeldet als {}",
-                login.as_ref().map(|u| u.username.clone()).unwrap_or_default()
+                login
+                    .as_ref()
+                    .map(|u| u.username.clone())
+                    .unwrap_or_default()
             )
         } else {
             "Nicht angemeldet".to_string()

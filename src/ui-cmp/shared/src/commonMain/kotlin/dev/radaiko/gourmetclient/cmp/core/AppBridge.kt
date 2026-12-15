@@ -19,6 +19,9 @@ import kotlinx.serialization.json.Json
  * one parser, same bytes on both platforms — and serialization stays in Rust.
  */
 interface AppBridge {
+    /** Whether the deferred launch work (auto-login, broadcast, services) has settled. */
+    fun bootstrapSettled(): Boolean
+
     /** Throws on a failed login, with the model's own message. */
     fun login(username: String, password: String)
     fun refreshMenus()

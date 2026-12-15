@@ -860,6 +860,16 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -897,6 +907,10 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_billing_view_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_bootstrap_deferred(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_bootstrap_settled(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_cancel_order(`ptr`: Pointer,`positionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_clear_company_location(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -941,6 +955,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_light_preset(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_location_fix(`ptr`: Pointer,`latitude`: Double,`longitude`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_orders_segment(`ptr`: Pointer,`past`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_reminder_enabled(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -969,6 +985,10 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_billing_view_json(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_deferred(uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_settled(uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_cancel_order(`positionId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_clear_company_location(uniffi_out_err: UniffiRustCallStatus, 
@@ -1153,6 +1173,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_billing_view_json(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_bootstrap_deferred(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_bootstrap_settled(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_cancel_order(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_clear_company_location(
@@ -1225,6 +1249,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_billing_view_json(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_bootstrap_deferred(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_bootstrap_settled(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_cancel_order(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_clear_company_location(
@@ -1268,6 +1296,8 @@ internal interface UniffiLib : Library {
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_dark_preset(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_light_preset(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_location_fix(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_orders_segment(
     ): Short
@@ -1320,6 +1350,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_billing_view_json() != 11858.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_bootstrap_deferred() != 54876.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_bootstrap_settled() != 33389.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_cancel_order() != 735.toShort()) {
@@ -1430,6 +1466,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_billing_view_json() != 39752.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_bootstrap_deferred() != 15860.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_bootstrap_settled() != 10865.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_cancel_order() != 16832.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1494,6 +1536,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_light_preset() != 64339.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_location_fix() != 46052.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_set_orders_segment() != 36981.toShort()) {
@@ -1613,6 +1658,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterDouble: FfiConverter<Double, Double> {
+    override fun lift(value: Double): Double {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Double {
+        return buf.getDouble()
+    }
+
+    override fun lower(value: Double): Double {
+        return value
+    }
+
+    override fun allocationSize(value: Double) = 8UL
+
+    override fun write(value: Double, buf: ByteBuffer) {
+        buf.putDouble(value)
     }
 }
 
@@ -1890,6 +1958,17 @@ public interface BridgeInterface {
      */
     fun `billingViewJson`(): kotlin.String
     
+    /**
+     * The deferred half of the launch order: broadcast, permission, geofence restore, saved-
+     * credentials auto-login. Runs off the caller's thread; the UI refreshes when it settles.
+     */
+    fun `bootstrapDeferred`()
+    
+    /**
+     * Whether the deferred launch work has settled (lifecycle.rs `launch_settled`).
+     */
+    fun `bootstrapSettled`(): kotlin.Boolean
+    
     fun `cancelOrder`(`positionId`: kotlin.String)
     
     fun `clearCompanyLocation`()
@@ -1948,6 +2027,11 @@ public interface BridgeInterface {
     fun `setDarkPreset`(`id`: kotlin.String)
     
     fun `setLightPreset`(`id`: kotlin.String)
+    
+    /**
+     * The device fix the platform shim reports (§3.8's "Aktuellen Standort setzen").
+     */
+    fun `setLocationFix`(`latitude`: kotlin.Double, `longitude`: kotlin.Double)
     
     fun `setOrdersSegment`(`past`: kotlin.Boolean)
     
@@ -2147,6 +2231,36 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_billing_view_json(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The deferred half of the launch order: broadcast, permission, geofence restore, saved-
+     * credentials auto-login. Runs off the caller's thread; the UI refreshes when it settles.
+     */override fun `bootstrapDeferred`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_bootstrap_deferred(
+        it, _status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Whether the deferred launch work has settled (lifecycle.rs `launch_settled`).
+     */override fun `bootstrapSettled`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_bootstrap_settled(
         it, _status)
 }
     }
@@ -2413,6 +2527,20 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_light_preset(
         it, FfiConverterString.lower(`id`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The device fix the platform shim reports (§3.8's "Aktuellen Standort setzen").
+     */override fun `setLocationFix`(`latitude`: kotlin.Double, `longitude`: kotlin.Double)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_set_location_fix(
+        it, FfiConverterDouble.lower(`latitude`),FfiConverterDouble.lower(`longitude`),_status)
 }
     }
     
@@ -2701,6 +2829,29 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
             return FfiConverterString.lift(
     uniffiRustCallWithError(BridgeException) { _status ->
     UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_billing_view_json(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * Kick the network/permission half of the launch order (auto-login from saved credentials,
+         * broadcast refresh, notification permission, geofence restore) without blocking the caller.
+         */
+    @Throws(BridgeException::class) fun `bridgeBootstrapDeferred`()
+        = 
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_deferred(
+        _status)
+}
+    
+    
+
+    @Throws(BridgeException::class) fun `bridgeBootstrapSettled`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_settled(
         _status)
 }
     )

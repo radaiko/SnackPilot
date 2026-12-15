@@ -19,10 +19,13 @@ import dev.radaiko.gourmetclient.cmp.model.OrdersView
  */
 actual fun createBridge(storageDir: String): AppBridge {
     BridgeFfi.start(storageDir)
+    BridgeFfi.bootstrapDeferred()
     return IosBridge
 }
 
 internal object IosBridge : AppBridge {
+    override fun bootstrapSettled(): Boolean = BridgeFfi.bootstrapSettled()
+
     override fun login(username: String, password: String) = BridgeFfi.login(username, password)
 
     override fun refreshMenus() = BridgeFfi.refreshMenus()

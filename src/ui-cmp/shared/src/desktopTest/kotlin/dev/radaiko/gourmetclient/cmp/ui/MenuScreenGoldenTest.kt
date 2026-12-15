@@ -52,7 +52,10 @@ class MenuScreenGoldenTest {
         // v1 parity: no pending dishes, so no action bar at all (§6.4).
         onNodeWithTag("order-submit").assertDoesNotExist()
         onNodeWithTag("day-chip-${view.availableDates.first()}").assertExists()
-        onNodeWithTag("dish-${view.items.first().id}").assertExists()
+        // The model selects today (device-local) once the local launch bootstrap has run, so the
+        // first rendered dish is the one on the selected day, not the first of the week.
+        val selectedDish = view.items.first { it.day == view.selectedDay }
+        onNodeWithTag("dish-${selectedDish.id}").assertExists()
 
         val outDir = System.getProperty("cmp.golden.dir")?.let { File(it) }
             ?: File("build/goldens").absoluteFile
@@ -90,7 +93,7 @@ class MenuScreenGoldenTest {
     @Test
     fun tapping_a_dish_reports_the_dish_and_day() = runComposeUiTest {
         val view = demoView()
-        val dish = view.items.first()
+        val dish = view.items.first { it.day == view.selectedDay }
         var toggled: String? = null
 
         setContent {

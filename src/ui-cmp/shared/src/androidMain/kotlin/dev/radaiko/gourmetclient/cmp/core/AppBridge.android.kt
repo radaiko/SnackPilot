@@ -16,9 +16,12 @@ import uniffi.snackpilot_cmp_bridge.Bridge
  * resolves `libsnackpilot_cmp_bridge.so` from the APK's jniLibs, so the only Android-specific
  * piece is getting the .so into the APK.
  */
-actual fun createBridge(storageDir: String): AppBridge = JnaBridgeAndroid(Bridge(storageDir))
+actual fun createBridge(storageDir: String): AppBridge =
+    JnaBridgeAndroid(Bridge(storageDir).also { it.bootstrapDeferred() })
 
 internal class JnaBridgeAndroid(private val bridge: Bridge) : AppBridge {
+    override fun bootstrapSettled(): Boolean = bridge.bootstrapSettled()
+
     override fun login(username: String, password: String) = bridge.login(username, password)
 
     override fun refreshMenus() = bridge.refreshMenus()
