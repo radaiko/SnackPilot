@@ -6,7 +6,7 @@
 | --- | --- |
 | Rust bridge (`src/ui-cmp/bridge`) | green — 25 tests over login, menus, orders, billing, settings, appearance, automaten login, notifications |
 | Desktop (Compose/JVM) | green — `:shared:desktopTest`, 49 tests over all nine screens |
-| iOS (Kotlin/Native + Swift host) | build, install, launch green; Maestro flow 65 steps from cold start through every screen |
+| iOS (Kotlin/Native + Swift host) | build, install, launch green; Maestro flow 72 steps through every screen, including a run that starts restored from the Keychain |
 | Android (Kotlin/JVM + JNI bridge) | build, install, launch green on VM 114 emulator `ci34` (Android 14 x86_64); Maestro flow 22/22 on `2c29f75`; full flow `maestro/full.yaml` 40/40 on `707711e` (APK of `eb376d9`); credentials in Android Keystore since `f960c2d` — login then force-stop + relaunch restores the Menüplan on the emulator; manual check of menus, orders, billing, settings and notifications passed |
 
 ## iOS
@@ -56,6 +56,16 @@ iPhone 17 simulator:
   the v1 copy, an empty save answering `Bitte Benutzername und Passwort eingeben`, typing
   `demo` / `demo1234!`, the transition to Menüplan, no action bar while nothing is pending, then
   the tap leaves "Vorgemerkt" and "Bestellen (1)" — the label is the model's `fab_label`.
+- the same flow passes on a simulator whose Keychain still holds the previous run's credentials:
+  the app auto-logs-in on launch, the flow signs out through Einstellungen → Kantine-Zugangsdaten,
+  the form comes back with the v1 prefilled credentials, logs in from the pushed screen and returns
+  to Menüplan. That covers the Keychain callback, the logout-keeps-credentials rule and the
+  notification permission callback registered before Compose starts.
+- simulator builds are ad-hoc signed (`CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]=YES`,
+  identity `-`). Without it `SecItemAdd` fails with errSecMissingEntitlement and the model's
+  persist-before-validate login fails; no entitlements file is needed.
+- `BridgeFfi.checkStatus` decodes the UniFFI error buffer's length-prefixed reason and frees it,
+  so failures read `bridge error: credential storage failed: …` instead of a bare status 1.
 
 ### The defect that took the day
 
@@ -83,13 +93,15 @@ onto the VM. A spike-sized tree uploads fine; a repository-sized one does not.
 - `FakePlatform` in the bridge: **Android** credentials and notifications are now real
   (`HostPlatform`: Keystore-backed credential slots, notification channels/alarm/permission
   mirroring the shipping service; capabilities.notifications true). Location, geofence, app icon,
-  mail composer and capabilities.geofence still come from the fake. **iOS** stays fully on the
-  fake: the callback interface does not cross the raw C ABI there yet.
+  mail composer and capabilities.geofence still come from the fake. **iOS** has a size-checked C
+  host table (`HostBridge.swift`): Keychain credentials (service `app:no-auth`) and notification
+  authorisation through `UNUserNotificationCenter`; location, geofence, scheduling delivery and
+  the remaining services still come from the fake.
 - Android: punch-hole / cutout geometry (the emulator has no hole punch; the safeDrawing +
   `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` path is only structurally in place) and other emulator
   configurations.
 - Credential persistence: Android is done (verified on the emulator: login → force-stop →
-  relaunch → Menüplan). iOS keeps credentials in the fake's memory and shows the login form after
-  a relaunch until a host credential callback exists for the C ABI path.
+  relaunch → Menüplan); iOS is done through the Keychain callback (verified on the simulator:
+  relaunch restores the session and the flow's sign-out/login round trip passes).
 - The final swap: the shipping gpui app in `src/ui`, the bundle/package id and the generated
   projects are untouched.
