@@ -1,0 +1,98 @@
+appId: dev.radaiko.gourmetclient.cmp
+---
+# The port's full Android flow, from a cold start: the Kantine login form, the demo credentials that v1
+# uses for App Store review (zero network), then the menus screen the login unlocks.
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn:
+    text: "Don’t Allow"
+    optional: true
+- assertVisible: "Kantine-Zugangsdaten"
+- assertVisible: "Benutzername eingeben"
+- assertVisible: "Passwort eingeben"
+- assertNotVisible: "Angemeldet als:.*"
+# An empty save answers with the v1 alert and does not leave the form.
+- tapOn: "Speichern"
+- assertVisible: "Bitte Benutzername und Passwort eingeben"
+- tapOn: "Benutzername eingeben"
+- inputText: "demo"
+- tapOn: "Passwort eingeben"
+- inputText: "demo1234!"
+- tapOn: "Speichern"
+# v1 goes straight from a successful login to the menus screen.
+- assertVisible: "Menüplan"
+- assertVisible:
+    text: "6,00 €"
+- assertNotVisible:
+    text: "Bestellen.*"
+# The demo menu rotates daily (LCG), so tap the first category rather than a named dish.
+- tapOn:
+    text: "MENÜ I"
+- assertVisible: "Vorgemerkt"
+- assertVisible: "Bestellen (1)"
+# §2.1: the pill's icons carry their tab titles as accessibility labels.
+- tapOn: "Bestellungen"
+- assertVisible: "Kommende (0)"
+- assertVisible: "Keine kommenden Bestellungen"
+- tapOn: "Vergangene (0)"
+- assertVisible: "Keine vergangenen Bestellungen"
+- tapOn: "Menüs"
+- assertVisible: "Menüplan"
+# §3.3: the demo store seeds months, receipts and a subsidy, so the tab has real content.
+- tapOn: "Abrechnung"
+- assertVisible: "Gesamt"
+- assertVisible: "Zuschuss"
+- assertVisible: "Alle"
+- tapOn: "Automaten"
+- assertNotVisible: "Zuschuss"
+- tapOn: "Alle"
+- assertVisible: "Gesamt"
+# §3.4: Einstellungen lists the four rows with the model's hints, pushes Darstellung and shows the
+# Datenschutz dialog.
+- tapOn: "Einstellungen"
+- assertVisible: "Kantine-Zugangsdaten"
+- assertVisible: "Angemeldet als Demo User"
+- assertVisible: "Benachrichtigungen"
+# §3.6: the Automaten form is the same layout with its own title, subtitle and fixed session line.
+- tapOn: "Automaten-Zugangsdaten"
+- assertVisible: "Für Automaten und Kassenabrechnungen"
+- assertVisible: "Speichern"
+- tapOn: "‹ Einstellungen"
+# §3.7: Darstellung pushes a picker; the Settings row's hint follows the choice.
+- tapOn: "Darstellung"
+- assertVisible: "Dunkles Farbschema"
+- assertVisible: "One Dark"
+- tapOn: "Dunkel"
+- tapOn: "‹ Einstellungen"
+- assertVisible: "Dunkel"
+- tapOn: "Datenschutz"
+- assertVisible: "OK"
+- tapOn: "OK"
+- assertNotVisible: "OK"
+# §3.8: the three sections; the model's alert on a missing fix; activating the log.
+- tapOn: "Benachrichtigungen"
+- assertVisible: "Bestell-Erinnerung"
+- assertVisible: "Standort-Benachrichtigungen"
+- scrollUntilVisible:
+    element:
+      text: "Benachrichtigungs-Log"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      text: "Aktuellen Standort als Firmenstandort setzen"
+    direction: DOWN
+- tapOn: "Aktuellen Standort als Firmenstandort setzen"
+- assertVisible: "Standort konnte nicht ermittelt werden."
+- tapOn: "OK"
+- scrollUntilVisible:
+    element:
+      text: "12 Stunden"
+    direction: DOWN
+- tapOn: "12 Stunden"
+- assertVisible: "Aufzeichnung läuft.*"
+- tapOn: "‹ Einstellungen"
+- tapOn: "Menüs"
+- assertVisible: "Menüplan"
