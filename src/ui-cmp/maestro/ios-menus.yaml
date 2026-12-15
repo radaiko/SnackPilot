@@ -42,7 +42,17 @@ appId: dev.radaiko.gourmetclient.cmp
     when:
       notVisible: "Benutzername eingeben"
     commands:
-      - tapOn: "Speichern"
+      # The prefilled password did not satisfy the form on its own; clear and type both.
+      - tapOn:
+          id: "login-username"
+      - eraseText
+      - inputText: "demo"
+      - tapOn:
+          id: "login-password"
+      - eraseText
+      - inputText: "demo1234!"
+      - tapOn:
+          id: "login-save"
 # v1 goes straight from a successful login to the menus screen.
 - assertVisible: "Menüplan"
 - assertVisible:
