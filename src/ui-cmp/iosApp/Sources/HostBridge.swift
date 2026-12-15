@@ -106,6 +106,19 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     ) {
         completionHandler([.banner, .sound, .list])
     }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        // v1's `data.screen`: a tapped reminder opens the tab it is about.
+        if let screen = response.notification.request.content.userInfo["screen"] as? String,
+           !screen.isEmpty {
+            screen.withCString { snackpilot_cmp_ios_set_pending_screen($0) }
+        }
+        completionHandler()
+    }
 }
 
 
@@ -427,6 +440,9 @@ private func cOpenAppSettings() -> UInt8 {
     DispatchQueue.main.async { UIApplication.shared.open(url) }
     return 1
 }
+
+@_silgen_name("snackpilot_cmp_ios_set_pending_screen")
+private func snackpilot_cmp_ios_set_pending_screen(_ screen: UnsafePointer<CChar>?)
 
 @_silgen_name("snackpilot_cmp_ios_run_background_tick")
 private func snackpilot_cmp_ios_run_background_tick()

@@ -42,6 +42,10 @@ interface AppBridge {
     /** Benachrichtigungen (`04-ui-ux.md` §3.8). */
     fun notificationsView(): NotificationsView
     fun takeAlert(): Alert?
+    /** Drain a notification tap's screen; empty when none is waiting. */
+    fun takePendingScreen(): String
+    /** Open a tapped notification's screen; returns the active tab key. */
+    fun openScreen(screen: String): String
     fun setReminderEnabled(enabled: Boolean)
     fun setReminderTime(hour: Int, minute: Int)
     fun setCompanyLocation()

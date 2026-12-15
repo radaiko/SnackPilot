@@ -17,6 +17,8 @@ import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_company_locatio
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_reminder_enabled
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_reminder_time
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_alert_json
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_pending_screen
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_open_screen
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_login
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_login_json
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_automaten_logout
@@ -139,6 +141,23 @@ internal object BridgeFfi {
     fun takeAlertJson(): String = memScoped {
         val status = alloc<RustCallStatus>()
         val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_alert_json(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun takePendingScreen(): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_pending_screen(status.ptr)
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
+    }
+
+    fun openScreen(screen: String): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_open_screen(
+            rustBuffer(screen, status.ptr),
+            status.ptr,
+        )
         checkStatus(status.ptr)
         readString(buffer, status.ptr)
     }

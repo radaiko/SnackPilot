@@ -82,11 +82,23 @@ fun App(
     // runs off the UI thread in the model; refresh as it settles so a restored session replaces
     // the login form and cached data fills in.
     LaunchedEffect(bridge) {
-        while (!bridge.bootstrapSettled()) {
+        while (true) {
             refresh()
+            // A tapped notification stores its screen in the bridge (host delegate / intent);
+            // apply it once the model is up, including a tap that cold-started the process.
+            val pendingScreen = bridge.takePendingScreen()
+            if (pendingScreen.isNotEmpty()) {
+                tab = when (bridge.openScreen(pendingScreen)) {
+                    "orders" -> Tab.Orders
+                    "billing" -> Tab.Billing
+                    "settings" -> Tab.Settings
+                    else -> Tab.Menus
+                }
+                route = null
+                refresh()
+            }
             delay(200)
         }
-        refresh()
     }
 
     // Darstellung (`01-screen-map.md` §7): the model owns the preference and the two presets;

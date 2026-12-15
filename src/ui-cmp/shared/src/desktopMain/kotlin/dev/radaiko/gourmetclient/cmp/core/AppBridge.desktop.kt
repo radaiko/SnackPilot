@@ -48,6 +48,11 @@ internal class JnaBridge(private val bridge: Bridge) : AppBridge {
         return if (json == "null") null else bridgeJson.decodeFromString<Alert>(json)
     }
 
+    override fun takePendingScreen(): String =
+        uniffi.snackpilot_cmp_bridge.bridgeTakePendingScreen()
+
+    override fun openScreen(screen: String): String = bridge.openScreen(screen)
+
     override fun setReminderEnabled(enabled: Boolean) = bridge.setReminderEnabled(enabled)
     override fun setReminderTime(hour: Int, minute: Int) =
         bridge.setReminderTime(hour.toUByte(), minute.toUByte())

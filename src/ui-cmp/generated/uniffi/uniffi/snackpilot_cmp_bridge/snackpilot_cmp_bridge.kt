@@ -1006,6 +1006,14 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
 
 
 
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1070,6 +1078,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_on_geofence_event(`ptr`: Pointer,`inside`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_open_screen(`ptr`: Pointer,`screen`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_orders_view_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_pending_ids_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1186,6 +1196,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_on_geofence_event(`inside`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_open_screen(`screen`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_orders_view_json(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_refresh_log(uniffi_out_err: UniffiRustCallStatus, 
@@ -1212,6 +1224,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_orders_segment(`past`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_pending_screen(`screen`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_reminder_enabled(`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_reminder_time(`hour`: Byte,`minute`: Byte,uniffi_out_err: UniffiRustCallStatus, 
@@ -1225,6 +1239,8 @@ internal interface UniffiLib : Library {
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit(uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_alert_json(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_pending_screen(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_toggle(`menuId`: RustBuffer.ByValue,`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1376,6 +1392,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_on_geofence_event(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_open_screen(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_orders_view_json(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_refresh_log(
@@ -1402,6 +1420,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_orders_segment(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_pending_screen(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_reminder_enabled(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_reminder_time(
@@ -1415,6 +1435,8 @@ internal interface UniffiLib : Library {
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_submit(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_take_alert_json(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_take_pending_screen(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_toggle(
     ): Short
@@ -1453,6 +1475,8 @@ internal interface UniffiLib : Library {
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_notifications_view_json(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_on_geofence_event(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_open_screen(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_orders_view_json(
     ): Short
@@ -1603,6 +1627,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_on_geofence_event() != 41762.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_open_screen() != 2502.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_orders_view_json() != 5540.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1642,6 +1669,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_orders_segment() != 46579.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_pending_screen() != 46649.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_set_reminder_enabled() != 55281.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1661,6 +1691,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_take_alert_json() != 50041.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_take_pending_screen() != 11734.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_toggle() != 59865.toShort()) {
@@ -1718,6 +1751,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_on_geofence_event() != 34977.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_open_screen() != 15070.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_orders_view_json() != 51455.toShort()) {
@@ -2292,6 +2328,13 @@ public interface BridgeInterface {
      */
     fun `onGeofenceEvent`(`inside`: kotlin.Boolean)
     
+    /**
+     * A tapped notification names its screen (v1 `data.screen`). Routes through the model's
+     * navigation and returns the active tab key (`menus`, `orders`, `billing`, `settings`) so
+     * the Compose shell can show the same tab.
+     */
+    fun `openScreen`(`screen`: kotlin.String): kotlin.String
+    
     fun `ordersViewJson`(): kotlin.String
     
     /**
@@ -2694,6 +2737,23 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
 }
     }
     
+    
+
+    
+    /**
+     * A tapped notification names its screen (v1 `data.screen`). Routes through the model's
+     * navigation and returns the active tab key (`menus`, `orders`, `billing`, `settings`) so
+     * the Compose shell can show the same tab.
+     */override fun `openScreen`(`screen`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_open_screen(
+        it, FfiConverterString.lower(`screen`),_status)
+}
+    }
+    )
+    }
     
 
     override fun `ordersViewJson`(): kotlin.String {
@@ -4092,6 +4152,18 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
     
     
 
+        /**
+         * iOS (raw C ABI): apply a tapped notification's screen through the global bridge.
+         */ fun `bridgeOpenScreen`(`screen`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_open_screen(
+        FfiConverterString.lower(`screen`),_status)
+}
+    )
+    }
+    
+
     @Throws(BridgeException::class) fun `bridgeOrdersViewJson`(): kotlin.String {
             return FfiConverterString.lift(
     uniffiRustCallWithError(BridgeException) { _status ->
@@ -4209,6 +4281,14 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 }
     
     
+ fun `bridgeSetPendingScreen`(`screen`: kotlin.String)
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_set_pending_screen(
+        FfiConverterString.lower(`screen`),_status)
+}
+    
+    
 
     @Throws(BridgeException::class) fun `bridgeSetReminderEnabled`(`enabled`: kotlin.Boolean)
         = 
@@ -4273,6 +4353,18 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
             return FfiConverterString.lift(
     uniffiRustCallWithError(BridgeException) { _status ->
     UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_alert_json(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * The pending screen, or the empty string when none is waiting.
+         */ fun `bridgeTakePendingScreen`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_pending_screen(
         _status)
 }
     )

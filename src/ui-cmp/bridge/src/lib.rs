@@ -310,6 +310,46 @@ pub fn bridge_on_geofence_event(inside: bool) {
     }
 }
 
+/// A notification tap that arrives before the UI exists (process started by tapping). Both
+/// hosts store the screen here; the Compose loop drains it once the bridge is alive.
+static PENDING_SCREEN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+#[uniffi::export]
+pub fn bridge_set_pending_screen(screen: String) {
+    if let Ok(mut pending) = PENDING_SCREEN.lock() {
+        *pending = Some(screen);
+    }
+}
+
+/// iOS (raw C ABI): apply a tapped notification's screen through the global bridge.
+#[uniffi::export]
+pub fn bridge_open_screen(screen: String) -> String {
+    match global() {
+        Ok(bridge) => bridge.open_screen(screen),
+        Err(_) => "menus".to_string(),
+    }
+}
+
+/// The pending screen, or the empty string when none is waiting.
+#[uniffi::export]
+pub fn bridge_take_pending_screen() -> String {
+    PENDING_SCREEN
+        .lock()
+        .ok()
+        .and_then(|mut pending| pending.take())
+        .unwrap_or_default()
+}
+
+/// Swift: notification delegate stores the tapped screen before/after the bridge exists.
+#[unsafe(no_mangle)]
+pub extern "C" fn snackpilot_cmp_ios_set_pending_screen(screen: *const c_char) {
+    if screen.is_null() {
+        return;
+    }
+    let value = unsafe { CStr::from_ptr(screen) }.to_string_lossy();
+    bridge_set_pending_screen(value.into_owned());
+}
+
 /// Swift: the BGTask handler's entry point. Re-evaluates reminders from the cached orders and
 /// runs the new-menu check on its own thread; the model delivers notifications through the host.
 #[unsafe(no_mangle)]
@@ -1138,6 +1178,20 @@ impl Bridge {
     /// Headless geofence entry point (Android receiver): apply Enter/Exit to this model.
     pub fn on_geofence_event(&self, inside: bool) {
         self.model.on_geofence_event(inside);
+    }
+
+    /// A tapped notification names its screen (v1 `data.screen`). Routes through the model's
+    /// navigation and returns the active tab key (`menus`, `orders`, `billing`, `settings`) so
+    /// the Compose shell can show the same tab.
+    pub fn open_screen(&self, screen: String) -> String {
+        self.model.open_screen(&screen);
+        match self.model.navigation().active_tab() {
+            snackpilot_model::navigation::Tab::Menus => "menus",
+            snackpilot_model::navigation::Tab::Orders => "orders",
+            snackpilot_model::navigation::Tab::Billing => "billing",
+            snackpilot_model::navigation::Tab::Settings => "settings",
+        }
+        .to_string()
     }
 
     /// Whether the deferred launch work has settled (lifecycle.rs `launch_settled`).

@@ -50,6 +50,10 @@ internal object IosBridge : AppBridge {
     override fun takeAlert(): Alert? =
         BridgeFfi.takeAlertJson().let { if (it == "null") null else bridgeJson.decodeFromString<Alert>(it) }
 
+    override fun takePendingScreen(): String = BridgeFfi.takePendingScreen()
+
+    override fun openScreen(screen: String): String = BridgeFfi.openScreen(screen)
+
     override fun setReminderEnabled(enabled: Boolean) = BridgeFfi.setReminderEnabled(enabled)
     override fun setReminderTime(hour: Int, minute: Int) =
         BridgeFfi.setReminderTime(hour.toUByte(), minute.toUByte())

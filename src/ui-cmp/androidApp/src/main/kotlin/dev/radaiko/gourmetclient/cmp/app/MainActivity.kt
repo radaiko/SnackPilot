@@ -1,5 +1,6 @@
 package dev.radaiko.gourmetclient.cmp.app
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -14,6 +15,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import dev.radaiko.gourmetclient.cmp.core.AndroidHostPlatform
 import dev.radaiko.gourmetclient.cmp.core.createAndroidBridge
 import dev.radaiko.gourmetclient.cmp.ui.App
+import uniffi.snackpilot_cmp_bridge.bridgeSetPendingScreen
 import java.io.File
 
 /**
@@ -40,6 +42,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        forwardNotificationScreen(intent)
+
         val storage = File(filesDir, "cmp").apply { mkdirs() }.absolutePath
         val bridge = createAndroidBridge(storage, this)
 
@@ -51,6 +55,21 @@ class MainActivity : ComponentActivity() {
                     .testTag("app-root")
                     .semantics { testTagsAsResourceId = true },
             )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        forwardNotificationScreen(intent)
+    }
+
+    /** A tapped notification carries `snackpilot.screen`; the Compose loop drains it. */
+    private fun forwardNotificationScreen(intent: Intent?) {
+        val screen = intent?.getStringExtra("snackpilot.screen")
+        if (!screen.isNullOrEmpty()) {
+            bridgeSetPendingScreen(screen)
+            intent?.removeExtra("snackpilot.screen")
         }
     }
 
