@@ -537,7 +537,7 @@ impl Platform for CredentialPlatform {
         let inner = self.inner.capabilities();
         Capabilities {
             notifications: self.store.supports_notifications(),
-            geofence: inner.geofence,
+            geofence: true,
         }
     }
     fn update_target(&self) -> Option<UpdateHostInfo> {
