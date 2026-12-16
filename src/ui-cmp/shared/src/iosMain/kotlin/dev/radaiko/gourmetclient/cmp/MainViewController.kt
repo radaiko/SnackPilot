@@ -4,6 +4,7 @@ package dev.radaiko.gourmetclient.cmp
 import androidx.compose.ui.window.ComposeUIViewController
 import dev.radaiko.gourmetclient.cmp.core.createBridge
 import dev.radaiko.gourmetclient.cmp.ui.App
+import dev.radaiko.gourmetclient.cmp.ui.NativeTabHost
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
@@ -15,12 +16,23 @@ import platform.UIKit.UIViewController
  *
  * Demo login is on because the login screen is not ported yet; it goes away with that port.
  */
-fun MainViewController(): UIViewController {
+fun MainViewController(syntheticReminderTest: Boolean): UIViewController {
     val documents = NSSearchPathForDirectoriesInDomains(
         NSDocumentDirectory,
         NSUserDomainMask,
         true,
     ).first() as String
     val bridge = createBridge("$documents/cmp")
-    return ComposeUIViewController { App(bridge = bridge) }
+    return ComposeUIViewController {
+        App(
+            bridge = bridge,
+            nativeTabHost = IosNativeTabBar.host,
+            syntheticReminderTest = syntheticReminderTest,
+        )
+    }
+}
+
+/** Shared with the Swift host, which reads the selection and draws the native Liquid Glass bar. */
+object IosNativeTabBar {
+    val host = NativeTabHost()
 }

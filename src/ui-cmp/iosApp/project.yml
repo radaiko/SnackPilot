@@ -35,6 +35,11 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
     settings:
+      configs:
+        # The compile-time test gate requires DEBUG as well as SYNTHETIC_REMINDER_TEST, so a
+        # release build cannot expose the synthetic harness even if that flag is passed.
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
       base:
         # Interim bundle id while the port lives beside the shipping app.
         PRODUCT_BUNDLE_IDENTIFIER: dev.radaiko.gourmetclient.cmp

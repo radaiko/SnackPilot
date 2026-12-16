@@ -1,12 +1,15 @@
 package dev.radaiko.gourmetclient.cmp.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -70,59 +76,78 @@ fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
 
 @Composable
 private fun PillTabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shape = RoundedCornerShape(28.dp)
+    val highlight = Color.White.copy(alpha = if (dark) 0.12f else 0.85f)
+    val sheen = Color.White.copy(alpha = if (dark) 0.06f else 0.30f)
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shadowElevation = 8.dp,
+            shape = shape,
+            color = Color.Transparent,
+            shadowElevation = 12.dp,
             modifier = Modifier
                 .width(248.dp)
                 .padding(bottom = 8.dp)
                 .testTag("tab-bar"),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(
+                        Brush.verticalGradient(listOf(sheen, Color.Transparent), 0f, 1f),
+                        shape,
+                    )
+                    .background(
+                        MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.72f else 0.70f),
+                        shape,
+                    )
+                    .border(0.5.dp, highlight, shape),
             ) {
-                Tab.entries.forEach { tab ->
-                    val active = tab == selected
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .clickable { onSelect(tab) }
-                            .testTag("tab-${tab.tag}"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = tab.icon(active),
-                                contentDescription = tab.title,
-                                tint = if (active) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(26.dp),
-                            )
-                            // The active dot (§2.1) sits under the glyph.
-                            Box(
-                                Modifier
-                                    .padding(top = 2.dp)
-                                    .size(5.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (active) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            androidx.compose.ui.graphics.Color.Transparent
-                                        },
-                                    ),
-                            )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Tab.entries.forEach { tab ->
+                        val active = tab == selected
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .clickable { onSelect(tab) }
+                                .testTag("tab-${tab.tag}"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = tab.icon(active),
+                                    contentDescription = tab.title,
+                                    tint = if (active) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(26.dp),
+                                )
+                                // The active dot (§2.1) sits under the glyph.
+                                Box(
+                                    Modifier
+                                        .padding(top = 2.dp)
+                                        .size(5.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (active) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                        ),
+                                )
+                            }
                         }
                     }
                 }

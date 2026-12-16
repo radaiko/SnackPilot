@@ -47,12 +47,16 @@ tools/devops/.build-number
 # Port build artefacts (generated on the Mac or by Gradle; never committed)
 src/ui-cmp/iosApp/CmpApp.xcodeproj/
 src/ui-cmp/iosApp/build/
+src/ui-cmp/build/
 src/ui-cmp/shared/build/
 src/ui-cmp/shared/src/nativeInterop/
 src/ui-cmp/bridge/target/
 src/ui-cmp/bridge/target-mac/
 src/ui-cmp/ios-build.log
 src/ui-cmp/ios-xcode.log
+src/ui-cmp/ios-xcode-device.log
+src/ui-cmp/iosApp/ios-xcode-device.log
+src/ui-cmp/iosApp/ios-xcode-device.exit
 src/ui-cmp/ios-run.log
 src/ui-cmp/ios-shot.png
 src/ui-cmp/ios-crash.ips

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import dev.radaiko.gourmetclient.cmp.app.BuildConfig
 import dev.radaiko.gourmetclient.cmp.core.AndroidHostPlatform
 import dev.radaiko.gourmetclient.cmp.core.createAndroidBridge
 import dev.radaiko.gourmetclient.cmp.ui.App
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .testTag("app-root")
                     .semantics { testTagsAsResourceId = true },
+                syntheticReminderTest = BuildConfig.DEBUG && BuildConfig.SYNTHETIC_REMINDER_TEST,
             )
         }
     }

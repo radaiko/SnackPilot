@@ -116,14 +116,14 @@ pub fn parse_bill_date(s: &str) -> Option<i64> {
 /// Vienna time >= 09:00; future never (orders.md §4.2 / menus.md §6.2).
 pub fn is_ordering_cutoff(clock: &dyn Clock, date_key: &str) -> bool {
     let now = clock.now_epoch_ms();
-    let vienna_now = Vienna
-        .timestamp_millis_opt(now)
-        .single()
-        .expect("valid epoch");
+    let Some(vienna_now) = Vienna.timestamp_millis_opt(now).single() else {
+        return true;
+    };
     let today = vienna_now.date_naive();
     let target = match NaiveDate::parse_from_str(date_key, "%Y-%m-%d") {
         Ok(d) => d,
-        Err(_) => return false,
+        // An unreadable day must fail closed: sending could miss the backend deadline.
+        Err(_) => return true,
     };
     if target < today {
         return true;

@@ -1,6 +1,7 @@
 package dev.radaiko.gourmetclient.cmp.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -104,7 +105,7 @@ class OrdersScreenTest {
             )
         }
 
-        onNodeWithTag("order-cancel").performClick()
+        onNodeWithTag("order-cancel-a").performClick()
 
         onNodeWithText("Bestellung stornieren").assertExists()
         onNodeWithText("\"MENÜ I\" stornieren?").assertExists()
@@ -115,13 +116,54 @@ class OrdersScreenTest {
     }
 
     @Test
-    fun the_cancel_affordance_follows_the_cutoff_and_the_single_flight_guard() = runComposeUiTest {
+    fun a_cutoff_order_shows_a_disabled_cancel_button() = runComposeUiTest {
+        var cancelled: String? = null
         setContent {
             OrdersScreen(
                 view = OrdersView(
                     authenticated = true,
-                    upcoming = listOf(order("cut", cutoff = true), order("busy")),
-                    cancelling = "busy",
+                    upcoming = listOf(order("cut", cutoff = true)),
+                ),
+                onSelectSegment = {},
+                onConfirmAll = {},
+                onCancelOrder = { cancelled = it.positionId },
+            )
+        }
+
+        onNodeWithTag("order-cancel-cut").assertExists().assertIsNotEnabled()
+        onNodeWithTag("order-cancel-cut").performClick()
+        onNodeWithText("Bestellung stornieren").assertDoesNotExist()
+        assertEquals(null, cancelled)
+    }
+
+    @Test
+    fun another_orders_cancel_button_is_hidden_while_one_cancellation_is_in_flight() =
+        runComposeUiTest {
+            setContent {
+                OrdersScreen(
+                    view = OrdersView(
+                        authenticated = true,
+                        upcoming = listOf(order("cut", cutoff = true), order("busy")),
+                        cancelling = "busy",
+                    ),
+                    onSelectSegment = {},
+                    onConfirmAll = {},
+                    onCancelOrder = {},
+                )
+            }
+
+            onNodeWithTag("order-cancel-cut").assertDoesNotExist()
+            onNodeWithTag("order-cancel-busy").assertExists()
+        }
+
+    @Test
+    fun a_cached_order_stays_visible_while_orders_refresh() = runComposeUiTest {
+        setContent {
+            OrdersScreen(
+                view = OrdersView(
+                    authenticated = true,
+                    loading = true,
+                    upcoming = listOf(order("a")),
                 ),
                 onSelectSegment = {},
                 onConfirmAll = {},
@@ -129,7 +171,8 @@ class OrdersScreenTest {
             )
         }
 
-        onNodeWithTag("order-cancel").assertDoesNotExist()
+        onNodeWithTag("order-a").assertExists()
+        onNodeWithTag("orders-refreshing").assertExists()
     }
 
     @Test

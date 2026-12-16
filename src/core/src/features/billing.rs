@@ -173,10 +173,18 @@ impl BillingStore {
         self.ventopay_months.lock().unwrap().get(month_key).cloned()
     }
 
-    /// Load all three cached months (Gourmet + Ventopay) into memory (billing §5, caching §4.3).
+    /// Load the three cached window months plus every older cached history month (Gourmet +
+    /// Ventopay) into memory, so swiping past the window paints from disk without a request.
     pub fn load_cached_months(&self) {
-        for offset in 0u8..=2 {
-            let key = cache::month_key_from_offset(self.clock.as_ref(), offset as u32);
+        let mut keys: Vec<String> = (0u8..=2)
+            .map(|offset| cache::month_key_from_offset(self.clock.as_ref(), offset as u32))
+            .collect();
+        for key in cache::cached_billing_months(self.kv.as_ref()) {
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        for key in keys {
             let label = cache::month_label(&key);
             if let Some(bills) = cache::load_gourmet_billing(self.kv.as_ref(), &key) {
                 self.gourmet_months
@@ -502,8 +510,15 @@ mod tests {
             kv.clone(),
             feb_2026_clock(),
         );
-        // Cached months are not in memory until something asks for them.
         store.load_cached_months();
+        assert!(
+            store.gourmet_month("2025-11").is_some(),
+            "cached history is in memory right after restore"
+        );
+        assert!(
+            store.ventopay_month("2025-10").is_some(),
+            "Ventopay cached history is in memory right after restore"
+        );
 
         let opts = store.month_options();
         let keys: Vec<&str> = opts.iter().map(|o| o.key.as_str()).collect();

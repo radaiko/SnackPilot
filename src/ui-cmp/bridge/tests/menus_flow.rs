@@ -16,6 +16,49 @@ fn view(bridge: &Bridge) -> Value {
 }
 
 #[test]
+/// @req REQ-SCR-02
+fn cutoff_cancellation_surfaces_error_and_preserves_order() {
+    use snackpilot_core::domain::OrderedMenu;
+    use snackpilot_core::storage::{cache, FileKv};
+
+    let dir = tempfile::tempdir().unwrap();
+    let order = OrderedMenu {
+        position_id: "past-position".into(),
+        eating_cycle_id: "past-cycle".into(),
+        date_epoch_ms: 1_577_880_000_000,
+        title: "Menu".into(),
+        subtitle: "Dish".into(),
+        approved: false,
+    };
+    cache::save_orders(&FileKv::new(dir.path().to_path_buf()), &[order]).unwrap();
+    let bridge = Bridge::new(dir.path().to_string_lossy().into_owned()).unwrap();
+    let before: Value = serde_json::from_str(&bridge.orders_view_json()).unwrap();
+    assert_eq!(before["past"][0]["cutoff"], true);
+
+    bridge.cancel_order("past-position");
+
+    let after: Value = serde_json::from_str(&bridge.orders_view_json()).unwrap();
+    assert_eq!(
+        after["error"],
+        "Bestellung für heute geschlossen (Bestellschluss 9:00)"
+    );
+    assert_eq!(after["past"], before["past"]);
+    assert!(after["cancelling"].is_null());
+}
+
+#[test]
+/// @req REQ-SCR-02
+fn unknown_cancellation_surfaces_failure() {
+    let (_dir, bridge) = bridge();
+    bridge
+        .login("demo".to_string(), "demo1234!".to_string())
+        .unwrap();
+    bridge.cancel_order("missing-position");
+    let v: Value = serde_json::from_str(&bridge.orders_view_json()).unwrap();
+    assert!(!v["error"].is_null());
+}
+
+#[test]
 fn demo_login_fills_the_menu_snapshot() {
     let (_dir, bridge) = bridge();
     bridge
@@ -99,6 +142,50 @@ fn toggling_a_dish_marks_it_pending_and_submit_clears_it() {
         after["pending_count"], 0,
         "a successful submit leaves nothing pending"
     );
+}
+
+/// @req REQ-SCR-01
+#[test]
+fn queued_cancellation_is_visible_and_can_be_removed() {
+    let (_dir, bridge) = bridge();
+    bridge.login("demo".into(), "demo1234!".into()).unwrap();
+    let initial = view(&bridge);
+    let day = initial["available_dates"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_string();
+    let item = initial["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["day"] == day.as_str())
+        .unwrap();
+    let id = item["id"].as_str().unwrap().to_string();
+    bridge.select_day(day.clone());
+    bridge.toggle(id.clone(), day.clone()).unwrap();
+    bridge.submit().unwrap();
+    bridge.toggle(id.clone(), day.clone()).unwrap();
+    let pending = view(&bridge);
+    let item = pending["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == id.as_str() && i["day"] == day.as_str())
+        .unwrap();
+    assert_eq!(item["pending"], true);
+    bridge.toggle(id.clone(), day.clone()).unwrap();
+    let after = view(&bridge);
+    let item = after["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["id"] == id.as_str() && i["day"] == day.as_str())
+        .unwrap();
+    assert_eq!(item["pending"], false);
 }
 
 #[test]

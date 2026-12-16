@@ -34,6 +34,20 @@ data class BillingMonth(
 )
 
 /**
+ * One month's already-computed Abrechnung content, so the pager can paint the neighbouring
+ * months (from cache) while the finger is still moving.
+ */
+@Serializable
+data class BillingPage(
+    val offset: Int = 0,
+    @SerialName("gesamt_label") val gesamtLabel: String = "",
+    val belege: Long = 0,
+    @SerialName("zuschuss_label") val zuschussLabel: String = "",
+    @SerialName("show_zuschuss") val showZuschuss: Boolean = false,
+    val entries: List<BillingEntry> = emptyList(),
+)
+
+/**
  * The Abrechnung tab (§3.3). Totals already respect the source filter and the subsidy column is
  * already gated, both in Rust — the shell prints them.
  */
@@ -51,4 +65,6 @@ data class BillingView(
     @SerialName("zuschuss_label") val zuschussLabel: String = "",
     @SerialName("show_zuschuss") val showZuschuss: Boolean = false,
     val entries: List<BillingEntry> = emptyList(),
+    /** Every offered month's content, filled from the model/cache without network access. */
+    val pages: List<BillingPage> = emptyList(),
 )

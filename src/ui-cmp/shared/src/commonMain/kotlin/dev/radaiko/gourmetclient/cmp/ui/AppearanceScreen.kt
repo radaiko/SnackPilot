@@ -57,7 +57,9 @@ fun AppearanceScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier.fillMaxSize().testTag("appearance-screen")) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxSize().testTag("appearance-screen")) {
         Column(
             Modifier
                 .fillMaxSize()

@@ -1022,6 +1022,10 @@ internal open class UniffiVTableCallbackInterfaceHostPlatform(
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1130,6 +1134,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_submit(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_synthetic_reminder_event(`ptr`: Pointer,`hour`: Byte,`minute`: Byte,`inside`: Byte,`hasLocation`: Byte,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_take_alert_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_method_bridge_toggle(`ptr`: Pointer,`menuId`: RustBuffer.ByValue,`day`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1248,6 +1254,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit(uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_synthetic_reminder_event(`hour`: Byte,`minute`: Byte,`inside`: Byte,`hasLocation`: Byte,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_alert_json(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_snackpilot_cmp_bridge_fn_func_bridge_take_pending_screen(uniffi_out_err: UniffiRustCallStatus, 
@@ -1444,6 +1452,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_submit(
     ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_synthetic_reminder_event(
+    ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_take_alert_json(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_func_bridge_take_pending_screen(
@@ -1529,6 +1539,8 @@ internal interface UniffiLib : Library {
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_settings_view_json(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_submit(
+    ): Short
+    fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_synthetic_reminder_event(
     ): Short
     fun uniffi_snackpilot_cmp_bridge_checksum_method_bridge_take_alert_json(
     ): Short
@@ -1702,6 +1714,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_submit() != 21077.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_synthetic_reminder_event() != 40439.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_func_bridge_take_alert_json() != 50041.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1829,6 +1844,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_submit() != 62533.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_synthetic_reminder_event() != 56219.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_snackpilot_cmp_bridge_checksum_method_bridge_take_alert_json() != 25675.toShort()) {
@@ -2412,6 +2430,13 @@ public interface BridgeInterface {
     
     fun `submit`()
     
+    /**
+     * Test-only synthetic reminder trigger. Compiled in only when the build sets
+     * `SNACKPILOT_SYNTHETIC_REMINDER`; drives the production geofence decision against a
+     * fixed Vienna clock and delivers the resulting commands to the real host platform.
+     */
+    fun `syntheticReminderEvent`(`hour`: kotlin.UByte, `minute`: kotlin.UByte, `inside`: kotlin.Boolean, `hasLocation`: kotlin.Boolean): kotlin.String
+
     fun `takeAlertJson`(): kotlin.String?
     
     /**
@@ -3026,6 +3051,23 @@ open class Bridge: Disposable, AutoCloseable, BridgeInterface {
     }
     
     
+
+    
+    /**
+     * Test-only synthetic reminder trigger. Compiled in only when the build sets
+     * `SNACKPILOT_SYNTHETIC_REMINDER`; drives the production geofence decision against a
+     * fixed Vienna clock and delivers the resulting commands to the real host platform.
+     */
+    @Throws(BridgeException::class)override fun `syntheticReminderEvent`(`hour`: kotlin.UByte, `minute`: kotlin.UByte, `inside`: kotlin.Boolean, `hasLocation`: kotlin.Boolean): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_method_bridge_synthetic_reminder_event(
+        it, FfiConverterUByte.lower(`hour`),FfiConverterUByte.lower(`minute`),FfiConverterBoolean.lower(`inside`),FfiConverterBoolean.lower(`hasLocation`),_status)
+}
+    }
+    )
+    }
 
     override fun `takeAlertJson`(): kotlin.String? {
             return FfiConverterOptionalString.lift(
@@ -4402,6 +4444,18 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 }
     
     
+
+        /**
+         * Test-only synthetic reminder entry point for the Apple C ABI (`BridgeFfi`).
+         */
+    @Throws(BridgeException::class) fun `bridgeSyntheticReminderEvent`(`hour`: kotlin.UByte, `minute`: kotlin.UByte, `inside`: kotlin.Boolean, `hasLocation`: kotlin.Boolean): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(BridgeException) { _status ->
+    UniffiLib.INSTANCE.uniffi_snackpilot_cmp_bridge_fn_func_bridge_synthetic_reminder_event(
+        FfiConverterUByte.lower(`hour`),FfiConverterUByte.lower(`minute`),FfiConverterBoolean.lower(`inside`),FfiConverterBoolean.lower(`hasLocation`),_status)
+}
+    )
+    }
 
     @Throws(BridgeException::class) fun `bridgeTakeAlertJson`(): kotlin.String {
             return FfiConverterString.lift(

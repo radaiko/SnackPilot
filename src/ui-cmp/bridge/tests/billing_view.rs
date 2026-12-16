@@ -60,6 +60,31 @@ fn the_view_carries_every_field_the_shell_renders() {
         }
         assert!(entry["amount_label"].as_str().unwrap().contains('€'));
     }
+
+    // Every offered month has its own cached page so the carousel paints while swiping.
+    let pages = v["pages"].as_array().expect("pages");
+    assert_eq!(pages.len(), months.len(), "one page per offered month");
+    for page in pages {
+        for key in [
+            "offset",
+            "gesamt_label",
+            "belege",
+            "zuschuss_label",
+            "show_zuschuss",
+            "entries",
+        ] {
+            assert!(page.get(key).is_some(), "missing page {key} in {page}");
+        }
+    }
+    let selected_page = pages
+        .iter()
+        .find(|p| p["offset"] == v["selected_offset"])
+        .expect("the selected month has a page");
+    assert_eq!(
+        selected_page["entries"].as_array().unwrap().len(),
+        entries.len(),
+        "the selected page matches the top-level view"
+    );
 }
 
 #[test]

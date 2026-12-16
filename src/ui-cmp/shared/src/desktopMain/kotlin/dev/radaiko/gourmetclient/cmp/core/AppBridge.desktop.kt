@@ -101,4 +101,16 @@ internal class JnaBridge(private val bridge: Bridge) : AppBridge {
     override fun submit() = bridge.submit()
 
     override fun close() = bridge.close()
+
+    override fun syntheticReminderEvent(
+        hour: Int,
+        minute: Int,
+        inside: Boolean,
+        hasLocation: Boolean,
+    ): String = bridge.syntheticReminderEvent(
+        hour.toUByte(),
+        minute.toUByte(),
+        inside,
+        hasLocation,
+    )
 }

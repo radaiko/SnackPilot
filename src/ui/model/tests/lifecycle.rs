@@ -119,20 +119,15 @@ fn foreground_preserves_workspace_identities() {
 
     // Build up the desktop workspace state: pending cart, previews, cursor,
     // settings detail and the past segment.
-    let day = model
-        .state()
-        .selected_day
-        .clone()
-        .expect("demo day selected");
-    let item = model
-        .state()
-        .menu_snapshot
-        .clone()
-        .expect("menus loaded")
+    let snap = model.state().menu_snapshot.clone().expect("menus loaded");
+    let day = snap.available_dates.last().cloned().expect("demo day");
+    let item = snap
         .items
-        .into_iter()
-        .find(|i| i.day == day)
+        .iter()
+        .find(|i| i.day == day && (i.available || i.ordered))
+        .cloned()
         .expect("demo day has items");
+    model.select_day(&day);
     let key = menu_key(&item);
     model.toggle(&item);
     model.open_preview(ListKind::Menus, &key);
@@ -448,20 +443,19 @@ fn mobile_evidence_resize_and_resume_retains_single_root() {
     model.set_content_width(390.);
     model.bootstrap();
 
-    let day = model
-        .state()
-        .selected_day
-        .clone()
-        .expect("demo day selected");
-    let item = model
+    let snap = model
         .state()
         .menu_snapshot
         .clone()
-        .expect("demo menus loaded")
+        .expect("demo menus loaded");
+    let day = snap.available_dates.last().cloned().expect("demo day");
+    let item = snap
         .items
-        .into_iter()
-        .find(|i| i.day == day)
+        .iter()
+        .find(|i| i.day == day && (i.available || i.ordered))
+        .cloned()
         .expect("demo day has items");
+    model.select_day(&day);
     let key = menu_key(&item);
     model.toggle(&item);
     model.open_preview(ListKind::Menus, &key);

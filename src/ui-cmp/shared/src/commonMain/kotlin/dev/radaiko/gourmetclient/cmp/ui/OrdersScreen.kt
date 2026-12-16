@@ -55,7 +55,10 @@ fun OrdersScreen(
 ) {
     var pendingCancel by remember { mutableStateOf<OrderEntry?>(null) }
 
-    Surface(modifier = modifier.testTag("orders-screen").fillMaxSize()) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = modifier.testTag("orders-screen").fillMaxSize(),
+    ) {
         Column(Modifier.fillMaxSize()) {
             SegmentTabs(view = view, onSelectSegment = onSelectSegment)
 
@@ -102,6 +105,13 @@ fun OrdersScreen(
             }
 
             val orders = view.segmentOrders()
+            if (view.loading && orders.isNotEmpty()) {
+                RefreshBanner(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    tag = "orders-refreshing",
+                )
+            }
+
             when {
                 view.loading && orders.isEmpty() -> Box(
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("orders-loading"),
@@ -126,17 +136,23 @@ fun OrdersScreen(
 
                 else -> LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 16.dp,
+                        end = 16.dp,
+                        bottom = fabBottomInset() + 16.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(orders, key = { it.positionId }) { order ->
                         OrderCard(
                             order = order,
-                            // §4.6: cancellable only on the upcoming segment, only while no other
-                            // cancellation is in flight, and only before the cutoff.
-                            canCancel = !view.pastSelected &&
-                                view.cancelling == null &&
-                                !order.cutoff,
+                            // §4.6: rendered only on the upcoming segment and while no other
+                            // cancellation is in flight. The cutoff keeps it visible but greyed out
+                            // so the backend-blocked action cannot be triggered.
+                            showCancel = !view.pastSelected &&
+                                (view.cancelling == null ||
+                                    view.cancelling == order.positionId),
                             cancelling = view.cancelling == order.positionId,
                             onCancel = { pendingCancel = order },
                         )
@@ -230,7 +246,7 @@ private fun SegmentTab(
 @Composable
 private fun OrderCard(
     order: OrderEntry,
-    canCancel: Boolean,
+    showCancel: Boolean,
     cancelling: Boolean,
     onCancel: () -> Unit,
 ) {
@@ -280,28 +296,41 @@ private fun OrderCard(
                     .padding(horizontal = 10.dp, vertical = 4.dp)
                     .testTag("order-status"),
             )
-            if (canCancel) {
+            if (showCancel) {
                 if (cancelling) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .testTag("order-cancel-${order.positionId}"),
                         color = MaterialTheme.colorScheme.error,
                     )
                 } else {
+                    val enabled = !order.cutoff
                     Box(
                         modifier = Modifier
                             .size(32.dp)
+                            .alpha(if (enabled) 1f else 0.4f)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.errorContainer)
-                            .border(1.dp, MaterialTheme.colorScheme.error, CircleShape)
-                            .clickable { onCancel() }
-                            .testTag("order-cancel"),
+                            .background(
+                                if (enabled) MaterialTheme.colorScheme.errorContainer
+                                else MaterialTheme.colorScheme.surfaceVariant,
+                            )
+                            .border(
+                                1.dp,
+                                if (enabled) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                CircleShape,
+                            )
+                            .clickable(enabled = enabled) { onCancel() }
+                            .testTag("order-cancel-${order.positionId}"),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             "✕",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error,
+                            color = if (enabled) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

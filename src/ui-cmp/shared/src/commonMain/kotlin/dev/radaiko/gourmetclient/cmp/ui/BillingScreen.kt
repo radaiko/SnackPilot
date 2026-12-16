@@ -10,17 +10,30 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,7 +45,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.radaiko.gourmetclient.cmp.model.BillingEntry
+import dev.radaiko.gourmetclient.cmp.model.BillingMonth
+import dev.radaiko.gourmetclient.cmp.model.BillingPage
 import dev.radaiko.gourmetclient.cmp.model.BillingView
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** The source picker's options, in v1's order (§3.3 item 2). */
 private val sourceFilters = listOf(
@@ -54,7 +70,10 @@ fun BillingScreen(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier.testTag("billing-screen").fillMaxSize()) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = modifier.testTag("billing-screen").fillMaxSize(),
+    ) {
         if (!view.authenticated) {
             // §3.3: content only with a Gourmet or a Ventopay session.
             Box(Modifier.fillMaxSize().testTag("billing-signed-out"), contentAlignment = Alignment.Center) {
@@ -88,35 +107,122 @@ fun BillingScreen(
                 )
             }
 
-            when {
-                view.loading && view.entries.isEmpty() -> Box(
-                    Modifier.weight(1f).fillMaxWidth().testTag("billing-loading"),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
+            if (view.loading && view.entries.isNotEmpty()) {
+                RefreshBanner(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    tag = "billing-refreshing",
+                )
+            }
 
-                view.entries.isEmpty() -> Box(
-                    Modifier.weight(1f).fillMaxWidth().testTag("billing-empty"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "Keine Abrechnungsdaten für diesen Monat",
-                        fontSize = 16.sp,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (view.months.isEmpty()) {
+                BillingPageBody(
+                    page = pageFromView(view),
+                    loading = view.loading,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            } else {
+                val months = view.months
+                val initial = months.indexOfFirst { it.offset == view.selectedOffset }.coerceAtLeast(0)
+                val pagerState = rememberPagerState(
+                    initialPage = initial,
+                    pageCount = { months.size },
+                )
+                val currentSelected by rememberUpdatedState(view.selectedOffset)
+                val currentMonths by rememberUpdatedState(months)
+                val currentOnSelect by rememberUpdatedState(onSelectMonth)
+
+                // One page per month, from the model's cached snapshot: the neighbouring page
+                // already has its own rows, so a swipe never waits on the network.
+                LaunchedEffect(pagerState) {
+                    snapshotFlow { pagerState.settledPage }
+                        .distinctUntilChanged()
+                        .collect { index ->
+                            val month = currentMonths.getOrNull(index) ?: return@collect
+                            if (month.offset != currentSelected) currentOnSelect(month.offset)
+                        }
+                }
+                LaunchedEffect(view.selectedOffset, months) {
+                    val index = months.indexOfFirst { it.offset == view.selectedOffset }
+                    if (index >= 0 && pagerState.settledPage != index && !pagerState.isScrollInProgress) {
+                        pagerState.scrollToPage(index)
+                    }
                 }
 
-                else -> Column(Modifier.weight(1f)) {
-                    SummaryBar(view = view)
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(view.entries, key = { it.id }) { entry ->
-                            BillCard(entry)
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("billing-pager"),
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = pagerState,
+                        pagerSnapDistance = PagerSnapDistance.atMost(1),
+                    ),
+                    beyondViewportPageCount = 1,
+                    key = { months[it].offset },
+                ) { index ->
+                    val month = months[index]
+                    val page = view.pages.firstOrNull { it.offset == month.offset }
+                        ?: if (month.offset == view.selectedOffset) {
+                            pageFromView(view)
+                        } else {
+                            BillingPage(offset = month.offset)
                         }
-                    }
+                    BillingPageBody(
+                        page = page,
+                        loading = view.loading && month.offset == view.selectedOffset,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun pageFromView(view: BillingView) = BillingPage(
+    offset = view.selectedOffset,
+    gesamtLabel = view.gesamtLabel,
+    belege = view.belege,
+    zuschussLabel = view.zuschussLabel,
+    showZuschuss = view.showZuschuss,
+    entries = view.entries,
+)
+
+@Composable
+private fun BillingPageBody(
+    page: BillingPage,
+    loading: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    when {
+        loading && page.entries.isEmpty() -> Box(
+            modifier.fillMaxWidth().testTag("billing-loading"),
+            contentAlignment = Alignment.Center,
+        ) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
+
+        page.entries.isEmpty() -> Box(
+            modifier.fillMaxWidth().testTag("billing-empty"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "Keine Abrechnungsdaten für diesen Monat",
+                fontSize = 16.sp,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        else -> Column(modifier) {
+            SummaryBar(page = page)
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
+                    bottom = fabBottomInset() + 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(page.entries, key = { it.id }) { entry ->
+                    BillCard(entry)
                 }
             }
         }
@@ -125,49 +231,75 @@ fun BillingScreen(
 
 @Composable
 private fun MonthSelector(
-    months: List<dev.radaiko.gourmetclient.cmp.model.BillingMonth>,
+    months: List<BillingMonth>,
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
     if (months.isEmpty()) return
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().testTag("billing-months")) {
-            months.forEach { month ->
-                val active = month.offset == selected
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onSelect(month.offset) }
-                        .padding(vertical = 14.dp)
-                        .testTag("month-${month.offset}"),
+    val index = months.indexOfFirst { it.offset == selected }.coerceAtLeast(0)
+    val current = months.getOrNull(index) ?: return
+    val newer = months.getOrNull(index - 1)
+    val older = months.getOrNull(index + 1)
+
+    Surface(
+        color = if (usesPillTabBar()) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.70f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        modifier = Modifier.fillMaxWidth().testTag("billing-month-surface"),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .testTag("billing-months"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = { newer?.let { onSelect(it.offset) } },
+                    enabled = newer != null,
+                    modifier = Modifier.size(44.dp).testTag("month-newer"),
                 ) {
-                    Text(
-                        month.label,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        color = if (active) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = "Neuerer Monat",
+                        tint = if (newer != null) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            MaterialTheme.colorScheme.outlineVariant
                         },
                     )
-                    Box(
-                        Modifier
-                            .padding(top = 6.dp)
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(
-                                if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                RoundedCornerShape(2.dp),
-                            ),
+                }
+                Text(
+                    text = current.label,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).testTag("billing-month-label"),
+                )
+                IconButton(
+                    onClick = { older?.let { onSelect(it.offset) } },
+                    enabled = older != null,
+                    modifier = Modifier.size(44.dp).testTag("month-older"),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Älterer Monat",
+                        tint = if (older != null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
                     )
                 }
             }
+            // §3.3 item 1: a hairline under the whole selector, not per chip.
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        // §3.3 item 1: a hairline under the whole selector, not per chip.
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -219,7 +351,7 @@ private fun SourceFilter(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun SummaryBar(view: BillingView) {
+private fun SummaryBar(page: BillingPage) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -229,11 +361,11 @@ private fun SummaryBar(view: BillingView) {
             .testTag("billing-summary"),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        SummaryColumn("Gesamt", view.gesamtLabel, MaterialTheme.colorScheme.onSurface)
-        SummaryColumn("Belege", view.belege.toString(), MaterialTheme.colorScheme.onSurface)
+        SummaryColumn("Gesamt", page.gesamtLabel, MaterialTheme.colorScheme.onSurface)
+        SummaryColumn("Belege", page.belege.toString(), MaterialTheme.colorScheme.onSurface)
         // §3.3: rendered only when there is a subsidy to show.
-        if (view.showZuschuss) {
-            SummaryColumn("Zuschuss", view.zuschussLabel, Color(0xFF2E7D32))
+        if (page.showZuschuss) {
+            SummaryColumn("Zuschuss", page.zuschussLabel, Color(0xFF2E7D32))
         }
     }
 }

@@ -15,9 +15,10 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 
 use serde::Serialize;
-use snackpilot_core::domain::MenuItem;
-use snackpilot_core::domain::OrdersSplit;
-use snackpilot_core::notify::NotificationCommand;
+use snackpilot_core::datetime::FixedClock;
+use snackpilot_core::domain::{GeofenceEvent, LocationReminderTime, MenuItem, OrdersSplit};
+use snackpilot_core::notify::geofence::handle_geofence_event;
+use snackpilot_core::notify::{NotificationCommand, GEOFENCE_REMINDER_ID};
 use snackpilot_model::{
     format_date_long, format_eur, format_time, AppModel, BillingSource, Capabilities, EntrySource,
     FakePlatform, HandoffOutcome, LocationFix, Platform, PlatformError, SupportEmail,
@@ -685,6 +686,17 @@ pub struct BillingMonthJson {
     pub label: String,
 }
 
+/// One month page of the Abrechnung carousel: the rows and totals for that month only.
+#[derive(Debug, Clone, Serialize)]
+pub struct BillingPageJson {
+    pub offset: u8,
+    pub gesamt_label: String,
+    pub belege: usize,
+    pub zuschuss_label: String,
+    pub show_zuschuss: bool,
+    pub entries: Vec<BillingEntryJson>,
+}
+
 /// The Abrechnung tab (§3.3).
 #[derive(Debug, Clone, Serialize)]
 pub struct BillingViewJson {
@@ -701,6 +713,8 @@ pub struct BillingViewJson {
     /// §3.3: the column is rendered only when there is a subsidy to show.
     pub show_zuschuss: bool,
     pub entries: Vec<BillingEntryJson>,
+    /// All offered months' content, including cached history, so swiping paints immediately.
+    pub pages: Vec<BillingPageJson>,
 }
 
 /// One of the twelve reminder-time chips (`04-ui-ux.md` §3.8): 11:00–13:45 in 15-minute steps.
@@ -861,6 +875,17 @@ pub fn bridge_start(storage_dir: String) -> Result<(), BridgeError> {
     GLOBAL
         .set(bridge)
         .map_err(|_| BridgeError::new("bridge is already initialised"))
+}
+
+/// Test-only synthetic reminder entry point for the Apple C ABI (`BridgeFfi`).
+#[uniffi::export]
+pub fn bridge_synthetic_reminder_event(
+    hour: u8,
+    minute: u8,
+    inside: bool,
+    has_location: bool,
+) -> Result<String, BridgeError> {
+    global()?.run_synthetic_reminder(hour, minute, inside, has_location)
 }
 
 /// Kick the network/permission half of the launch order (auto-login from saved credentials,
@@ -1138,6 +1163,8 @@ pub struct Bridge {
     /// The platform shim the port runs on. Held so a host can feed it the device location; on
     /// the real hosts this is where the native services get wired in.
     fake: Arc<FakePlatform>,
+    /// The real host services for notification delivery; absent for the desktop/test bridge.
+    host: Option<Arc<dyn HostPlatform>>,
 }
 
 #[uniffi::export]
@@ -1153,6 +1180,7 @@ impl Bridge {
         Ok(Arc::new(Self {
             model: Arc::new(model),
             fake,
+            host: None,
         }))
     }
 
@@ -1167,7 +1195,7 @@ impl Bridge {
         let fake = Arc::new(FakePlatform::default());
         let platform: Arc<dyn Platform> = Arc::new(CredentialPlatform {
             inner: fake.clone(),
-            store: credentials,
+            store: credentials.clone(),
             storage_dir: PathBuf::from(&storage_dir),
         });
         let model = AppModel::new(PathBuf::from(storage_dir), platform)
@@ -1176,6 +1204,7 @@ impl Bridge {
         Ok(Arc::new(Self {
             model: Arc::new(model),
             fake,
+            host: Some(credentials),
         }))
     }
 
@@ -1195,6 +1224,19 @@ impl Bridge {
     /// Headless geofence entry point (Android receiver): apply Enter/Exit to this model.
     pub fn on_geofence_event(&self, inside: bool) {
         self.model.on_geofence_event(inside);
+    }
+
+    /// Test-only synthetic reminder trigger. Compiled in only when the build sets
+    /// `SNACKPILOT_SYNTHETIC_REMINDER`; drives the production geofence decision against a
+    /// fixed Vienna clock and delivers the resulting commands to the real host platform.
+    pub fn synthetic_reminder_event(
+        &self,
+        hour: u8,
+        minute: u8,
+        inside: bool,
+        has_location: bool,
+    ) -> Result<String, BridgeError> {
+        self.run_synthetic_reminder(hour, minute, inside, has_location)
     }
 
     /// A tapped notification names its screen (v1 `data.screen`). Routes through the model's
@@ -1293,31 +1335,48 @@ impl Bridge {
             BillingSource::Gourmet => "kantine",
             BillingSource::Ventopay => "automaten",
         };
+        let entries_json = |entries: Vec<snackpilot_model::BillingEntry>| -> Vec<BillingEntryJson> {
+            entries
+                .into_iter()
+                .map(|entry| BillingEntryJson {
+                    id: entry.id,
+                    date_label: format_date_long(entry.epoch_ms),
+                    time_label: format_time(entry.epoch_ms),
+                    source: match entry.source {
+                        EntrySource::Gourmet => "Kantine",
+                        EntrySource::Ventopay => "Automaten",
+                    }
+                    .to_string(),
+                    description: entry.description,
+                    amount_label: format_eur(entry.amount),
+                    items: entry
+                        .items
+                        .into_iter()
+                        .map(|line| BillingLineJson {
+                            count: line.count,
+                            description: line.description,
+                            total_label: format_eur(line.total),
+                        })
+                        .collect(),
+                })
+                .collect()
+        };
         let totals = self.model.billing_totals();
-        let entries = self
-            .model
-            .merged_entries()
-            .into_iter()
-            .map(|entry| BillingEntryJson {
-                id: entry.id,
-                date_label: format_date_long(entry.epoch_ms),
-                time_label: format_time(entry.epoch_ms),
-                source: match entry.source {
-                    EntrySource::Gourmet => "Kantine",
-                    EntrySource::Ventopay => "Automaten",
+        let entries = entries_json(self.model.merged_entries());
+        let pages = state
+            .month_options
+            .iter()
+            .map(|option| {
+                let page_entries = self.model.billing_entries_for(option.offset);
+                let page_totals = self.model.billing_totals_for(option.offset);
+                BillingPageJson {
+                    offset: option.offset,
+                    gesamt_label: format_eur(page_totals.gesamt),
+                    belege: page_totals.belege,
+                    zuschuss_label: format_eur(page_totals.zuschuss),
+                    show_zuschuss: page_totals.zuschuss > 0.0 && source != "automaten",
+                    entries: entries_json(page_entries),
                 }
-                .to_string(),
-                description: entry.description,
-                amount_label: format_eur(entry.amount),
-                items: entry
-                    .items
-                    .into_iter()
-                    .map(|line| BillingLineJson {
-                        count: line.count,
-                        description: line.description,
-                        total_label: format_eur(line.total),
-                    })
-                    .collect(),
             })
             .collect();
         let view = BillingViewJson {
@@ -1339,6 +1398,7 @@ impl Bridge {
             zuschuss_label: format_eur(totals.zuschuss),
             show_zuschuss: totals.zuschuss > 0.0 && source != "automaten",
             entries,
+            pages,
         };
         serde_json::to_string(&view).unwrap_or_else(|_| "{}".into())
     }
@@ -1583,7 +1643,13 @@ impl Bridge {
         let snapshot = state.menu_snapshot.clone();
         let pending_keys: Vec<String> = snapshot
             .as_ref()
-            .map(|s| s.pending_orders.clone())
+            .map(|s| {
+                s.pending_orders
+                    .iter()
+                    .chain(&s.pending_cancellations)
+                    .cloned()
+                    .collect()
+            })
             .unwrap_or_default();
         let heading = |category| snackpilot_model::category_heading(category);
         let items: Vec<ItemView> = snapshot
@@ -1640,6 +1706,18 @@ impl Bridge {
     /// (order, or cancel of an already-ordered category), so the shell only names the dish.
     pub fn toggle(&self, menu_id: String, day: String) -> Result<(), BridgeError> {
         let item = self.find_item(&menu_id, &day)?;
+        let state = self.model.state();
+        let key = format!("{}|{}", item.id, item.day);
+        let is_pending = state.menu_snapshot.as_ref().is_some_and(|snapshot| {
+            snapshot.pending_orders.contains(&key)
+                || snapshot.pending_cancellations.contains(&key)
+                || snapshot.pending_orders.contains(&item.id)
+        });
+        if !is_pending && self.model.is_cutoff(&day) {
+            return Err(BridgeError::new(
+                "Bestellung für heute geschlossen (Bestellschluss 9:00)",
+            ));
+        }
         self.model.toggle(&item);
         Ok(())
     }
@@ -1661,7 +1739,138 @@ impl Bridge {
     }
 }
 
+/// Fixed Vienna day used only by the test-only synthetic reminder (2026-02-10, CET).
+const SYNTHETIC_DAY_START_MS: i64 = 1_770_678_000_000;
+/// Test-only builds bake this marker into a debug profile; a release profile never enables it,
+/// even if the marker is present in the build environment.
+const SYNTHETIC_REMINDER_ENABLED: bool =
+    cfg!(debug_assertions) && option_env!("SNACKPILOT_SYNTHETIC_REMINDER").is_some();
+
+#[cfg(test)]
+mod synthetic_gate_tests {
+    use super::SYNTHETIC_REMINDER_ENABLED;
+
+    #[test]
+    fn synthetic_gate_requires_debug_profile_even_when_the_marker_is_set() {
+        let marker = option_env!("SNACKPILOT_SYNTHETIC_REMINDER").is_some();
+        if cfg!(debug_assertions) {
+            assert_eq!(SYNTHETIC_REMINDER_ENABLED, marker);
+        } else {
+            assert!(!SYNTHETIC_REMINDER_ENABLED);
+        }
+    }
+}
+
 impl Bridge {
+    fn run_synthetic_reminder(
+        &self,
+        hour: u8,
+        minute: u8,
+        inside: bool,
+        has_location: bool,
+    ) -> Result<String, BridgeError> {
+        if !SYNTHETIC_REMINDER_ENABLED {
+            return Err(BridgeError::new(
+                "synthetic reminder harness is not enabled in this build",
+            ));
+        }
+        if hour > 23 || minute > 59 {
+            return Err(BridgeError::new("invalid synthetic clock time"));
+        }
+        let host = self
+            .host
+            .as_ref()
+            .ok_or_else(|| BridgeError::new("host platform is unavailable"))?;
+        let epoch_ms = SYNTHETIC_DAY_START_MS + ((hour as i64 * 60 + minute as i64) * 60_000);
+        let clock = FixedClock::new(epoch_ms);
+        let event = if inside {
+            GeofenceEvent::Enter
+        } else {
+            GeofenceEvent::Exit
+        };
+        let commands = handle_geofence_event(
+            event,
+            &clock,
+            &[],
+            LocationReminderTime::default(),
+            has_location,
+        );
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(epoch_ms);
+        let mut notice = "Kein Standort-Hinweis";
+        for command in &commands {
+            match command {
+                NotificationCommand::ScheduleAt {
+                    id,
+                    title,
+                    body,
+                    channel_id,
+                    fire_at_epoch_ms,
+                    screen,
+                } => {
+                    if id == GEOFENCE_REMINDER_ID {
+                        notice = "Standort-Hinweis für 08:45 geplant (Testzustellung in 10 s)";
+                    }
+                    // Keep the production decision but compress the wait for a device test.
+                    let _ = fire_at_epoch_ms;
+                    host.notify(
+                        1,
+                        id.clone(),
+                        title.clone(),
+                        body.clone(),
+                        channel_id.clone().unwrap_or_default(),
+                        now_ms + 10_000,
+                        screen.clone().unwrap_or_default(),
+                    )
+                    .map_err(|e| BridgeError::new(e.to_string()))?;
+                }
+                NotificationCommand::FireNow {
+                    id,
+                    title,
+                    body,
+                    channel_id,
+                    screen,
+                } => {
+                    if id == GEOFENCE_REMINDER_ID {
+                        notice = "Standort-Hinweis sofort ausgelöst (im 10-Minuten-Fenster)";
+                    }
+                    host.notify(
+                        0,
+                        id.clone(),
+                        title.clone(),
+                        body.clone(),
+                        channel_id.clone().unwrap_or_default(),
+                        0,
+                        screen.clone().unwrap_or_default(),
+                    )
+                    .map_err(|e| BridgeError::new(e.to_string()))?;
+                }
+                NotificationCommand::CancelPending { id } => {
+                    host.notify(
+                        2,
+                        id.clone(),
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                        0,
+                        String::new(),
+                    )
+                    .map_err(|e| BridgeError::new(e.to_string()))?;
+                }
+            }
+        }
+        Ok(format!(
+            "{hour:02}:{minute:02} · Standort {} · {notice}",
+            if has_location {
+                "gesetzt"
+            } else {
+                "nicht gesetzt"
+            }
+        ))
+    }
+
     fn find_item(&self, menu_id: &str, day: &str) -> Result<MenuItem, BridgeError> {
         let state = self.model.state();
         state

@@ -92,7 +92,7 @@ class MenuScreenGoldenTest {
 
     @Test
     fun tapping_a_dish_reports_the_dish_and_day() = runComposeUiTest {
-        val view = demoView()
+        val view = demoView().copy(cutoffSelected = false)
         val dish = view.items.first { it.day == view.selectedDay }
         var toggled: String? = null
 

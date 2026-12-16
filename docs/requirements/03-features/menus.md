@@ -274,8 +274,11 @@ Inputs per card: `item`, `isSelected` (in `pendingOrders`), `ordered` (per §5),
 `isPendingCancel` (in `pendingCancellations`), plus the cutoff flag
 `cutoff = isOrderingCutoff(item.day)` (§6.2).
 
-Tappability: `canInteract = ordered || (item.available && !cutoff)`
-(v1: MenuCard.tsx:25). Non-interactive cards are disabled.
+Tappability: a pending selection or cancellation may be removed at any time. Otherwise,
+a card may be selected only before cutoff and if it is ordered or available. In particular,
+an ordered card cannot start a cancellation after cutoff. Disabled cards do not trigger a
+toggle. The v1 client allowed ordered cards to be tapped after cutoff (MenuCard.tsx:25);
+that behavior is superseded because the backend rejects late cancellations.
 
 | State (evaluation order for style) | Visual | Badge text |
 |---|---|---|
@@ -361,21 +364,17 @@ code uses 09:00 Europe/Vienna everywhere.
 3. **Resolve new orders.** Each `pendingOrders` key is parsed back into
    `{ menuId, date }`, the date reconstructed from the `YYYY-MM-DD` key parts as a local
    Date (v1: menuStore.ts:222-226).
-4. **Cutoff filter.** New orders whose date fails `isOrderingCutoff` are dropped from
-   the submission; cancellations are never cutoff-filtered. If at least one new order
-   was blocked AND no new orders remain AND no cancellation resolved to a positionId:
-   set `error` to the cutoff message and return **without clearing the pending sets**
-   (v1: menuStore.ts:228-234).
-
-   **Discrepancy — design/impl doc vs code (code wins):** the plan documents block the
-   entire submit if any item is past cutoff (design.md:54, impl.md:374-379); the code
-   instead filters blocked items and proceeds with the rest.
-5. **Optimistic update.** Every item whose key is in `pendingCancellations` gets
-   `ordered = false`; every item whose key is in `pendingOrders` gets `ordered = true`
-   (note: this includes cutoff-blocked and unresolvable entries — the forced refresh in
-   step 8 corrects them). Both pending sets are cleared. `error` is set to the cutoff
-   message if any new order was blocked, else `null` (v1: menuStore.ts:236-254).
-6. **Cancel** (only if any positionIds resolved): `orderProgress = 'cancelling'`, then
+4. **Cutoff filter.** Re-evaluate the Vienna cutoff at submission for both new orders
+   and cancellations, including changes queued before 09:00. Do not send a blocked
+   change to the backend. Filter blocked changes individually; process eligible changes
+   for other days. If none are eligible, send no order or cancellation request. Keep
+   blocked pending changes so the user can remove them, and show a cutoff error. The v1
+   client filtered only new orders (menuStore.ts:228-234); that behavior is superseded.
+5. **Optimistic update.** Apply optimistic changes only to eligible, resolved actions;
+   never change the displayed ordered state for blocked or unresolved changes. Clear
+   successfully submitted pending changes; retain blocked changes and show the cutoff
+   error if any were blocked.
+6. **Cancel** (only if eligible positionIds resolved): `orderProgress = 'cancelling'`, then
    one batched `cancelOrders(positionIds)` API call (single edit-mode enter/exit; see
    01-gourmet-scraping; v1: src/app/src-rn/api/gourmetApi.ts:240-301).
 
@@ -392,10 +391,9 @@ code uses 09:00 Europe/Vienna everywhere.
 9. Emit analytics event `order.submitted` with string properties
    `orderedCount` = `String(allowedNewOrders.length)` — the cutoff-FILTERED count
    actually submitted, not the raw pending size — and `cancelledCount` =
-   `String(positionIds.length)` — RESOLVED cancellations only. The event fires on every
-   non-aborted submit, **including when both counts are `"0"`** (e.g. all cancellations
-   unresolvable — the flow still runs the refresh and emits `0`/`0`)
-   (v1: menuStore.ts:277-280; filtering at :229-234, resolution at :196-219).
+   `String(positionIds.length)` — eligible, resolved cancellations actually submitted.
+   The event fires on a non-aborted submit, including when both counts are `"0"` if all
+   cancellations are unresolvable (v1: menuStore.ts:277-280).
 10. Finish: `orderProgress = null`; `error` is **always overwritten** here — the cutoff
     message if step 4 blocked anything, otherwise explicitly `null`. Note this also
     wipes any error message the step-8 refresh may have set on failure (`fetchMenus`

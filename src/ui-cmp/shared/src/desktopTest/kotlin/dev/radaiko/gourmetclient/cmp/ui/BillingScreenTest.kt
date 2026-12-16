@@ -4,11 +4,18 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import dev.radaiko.gourmetclient.cmp.model.BillingEntry
 import dev.radaiko.gourmetclient.cmp.model.BillingLine
 import dev.radaiko.gourmetclient.cmp.model.BillingMonth
+import dev.radaiko.gourmetclient.cmp.model.BillingPage
 import dev.radaiko.gourmetclient.cmp.model.BillingView
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,23 +61,87 @@ class BillingScreenTest {
     }
 
     @Test
-    fun the_month_chips_and_the_source_chips_reach_the_model() = runComposeUiTest {
+    fun the_month_arrows_and_the_source_chips_reach_the_model() = runComposeUiTest {
         var monthTapped: Int? = null
         var sourceTapped: String? = null
         setContent {
             BillingScreen(
-                view = BillingView(authenticated = true, months = listOf(month), selectedOffset = 0),
+                view = BillingView(
+                    authenticated = true,
+                    months = listOf(
+                        BillingMonth(offset = 0, label = "Dezember 2026"),
+                        BillingMonth(offset = 1, label = "November 2026"),
+                        BillingMonth(offset = 2, label = "Oktober 2026"),
+                    ),
+                    selectedOffset = 1,
+                ),
                 onSelectMonth = { monthTapped = it },
                 onSelectSource = { sourceTapped = it },
                 onRefresh = {},
             )
         }
 
-        onNodeWithText("Dezember 2026").performClick()
-        onNodeWithTag("source-kantine").performClick()
+        onNodeWithTag("billing-month-label").assertTextEquals("November 2026")
+        onNodeWithTag("month-older").performClick()
+        assertEquals(2, monthTapped)
+        onNodeWithTag("month-newer").performClick()
         assertEquals(0, monthTapped)
+        onNodeWithTag("source-kantine").performClick()
         assertEquals("kantine", sourceTapped)
     }
+
+    @Test
+    fun swiping_steers_the_month_pager_and_paints_the_neighbouring_cached_rows() =
+        runComposeUiTest {
+            val selected = mutableListOf<Int>()
+            var selectedOffset by mutableStateOf(0)
+            val months = listOf(
+                BillingMonth(offset = 0, label = "Dezember 2026"),
+                BillingMonth(offset = 1, label = "November 2026"),
+                BillingMonth(offset = 2, label = "Oktober 2026"),
+            )
+            fun entry(id: String) = BillingEntry(
+                id = id,
+                dateLabel = "Mo., 10. Nov. 2026",
+                timeLabel = "12:31",
+                source = "Kantine",
+                amountLabel = "€ 6,00",
+            )
+            setContent {
+                BillingScreen(
+                    view = BillingView(
+                        authenticated = true,
+                        months = months,
+                        selectedOffset = selectedOffset,
+                        entries = listOf(entry("g-$selectedOffset")),
+                        pages = months.map { m ->
+                            BillingPage(
+                                offset = m.offset,
+                                gesamtLabel = "€ 6,00",
+                                belege = 1,
+                                entries = listOf(entry("g-${m.offset}")),
+                            )
+                        },
+                    ),
+                    onSelectMonth = {
+                        selected += it
+                        selectedOffset = it
+                    },
+                    onSelectSource = {},
+                    onRefresh = {},
+                )
+            }
+
+            // The next month's rows are already in the model snapshot, before any select call.
+            onNodeWithTag("billing-pager").performTouchInput { swipeLeft() }
+            waitUntil(timeoutMillis = 2_000) { selected.isNotEmpty() }
+            assertEquals(listOf(1), selected)
+            onNodeWithTag("bill-g-1").assertExists()
+
+            onNodeWithTag("billing-pager").performTouchInput { swipeRight() }
+            waitUntil(timeoutMillis = 2_000) { selected.size == 2 }
+            assertEquals(listOf(1, 0), selected)
+        }
 
     @Test
     fun the_summary_bar_carries_the_models_labels() = runComposeUiTest {
@@ -157,6 +228,28 @@ class BillingScreenTest {
         onNodeWithText("Wiener Schnitzel").assertDoesNotExist()
         onNodeWithTag("bill-g-1").performClick()
         onNodeWithText("Wiener Schnitzel").assertExists()
+    }
+
+    @Test
+    fun cached_bills_stay_visible_while_the_month_refreshes() = runComposeUiTest {
+        setContent {
+            BillingScreen(
+                view = BillingView(
+                    authenticated = true,
+                    loading = true,
+                    months = listOf(month),
+                    gesamtLabel = "€ 6,00",
+                    belege = 1,
+                    entries = listOf(gourmet()),
+                ),
+                onSelectMonth = {},
+                onSelectSource = {},
+                onRefresh = {},
+            )
+        }
+
+        onNodeWithTag("bill-g-1").assertExists()
+        onNodeWithTag("billing-refreshing").assertExists()
     }
 
     @Test

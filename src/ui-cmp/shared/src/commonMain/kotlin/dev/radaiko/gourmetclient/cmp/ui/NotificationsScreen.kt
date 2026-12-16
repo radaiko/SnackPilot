@@ -56,8 +56,13 @@ fun NotificationsScreen(
     onAcknowledgeAlert: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    syntheticReminderTest: Boolean = false,
+    syntheticResult: String? = null,
+    onSyntheticReminder: (hour: Int, minute: Int, inside: Boolean, hasLocation: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
-    Surface(modifier = modifier.fillMaxSize().testTag("notifications-screen")) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxSize().testTag("notifications-screen")) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -249,6 +254,14 @@ fun NotificationsScreen(
                     ) { Text("24 Stunden", fontWeight = FontWeight.Bold) }
                 }
             }
+
+            if (syntheticReminderTest) {
+                SectionDivider()
+                SyntheticReminderPanel(
+                    result = syntheticResult,
+                    onSyntheticReminder = onSyntheticReminder,
+                )
+            }
         }
     }
 
@@ -261,6 +274,90 @@ fun NotificationsScreen(
             confirmButton = {
                 TextButton(onClick = onAcknowledgeAlert) { Text("OK") }
             },
+        )
+    }
+}
+
+/**
+ * Test-only controls: drive the production geofence decision against fixed Vienna times without
+ * touching credentials, saved location or orders. Hidden unless the build opts in.
+ */
+@Composable
+fun SyntheticReminderScreen(
+    result: String?,
+    onSyntheticReminder: (hour: Int, minute: Int, inside: Boolean, hasLocation: Boolean) -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = Modifier.fillMaxSize().testTag("synthetic-screen"),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SyntheticReminderPanel(
+                result = result,
+                onSyntheticReminder = onSyntheticReminder,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SyntheticReminderPanel(
+    result: String?,
+    onSyntheticReminder: (hour: Int, minute: Int, inside: Boolean, hasLocation: Boolean) -> Unit,
+) {
+    SectionTitle("Synthetischer Erinnerungstest")
+    SectionHint(
+        "Test-Build: prüft die echte Standort-Entscheidung mit fixer Wiener Uhrzeit. " +
+            "Geplante Hinweise werden zur Beobachtung nach 10 Sekunden zugestellt.",
+    )
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(
+            onClick = { onSyntheticReminder(8, 45, true, false) },
+            modifier = Modifier.fillMaxWidth().testTag("synthetic-no-location-0845"),
+        ) { Text("Kein Standort · 08:45 → kein Hinweis", fontWeight = FontWeight.Bold) }
+        Button(
+            onClick = { onSyntheticReminder(8, 39, true, true) },
+            modifier = Modifier.fillMaxWidth().testTag("synthetic-location-0839"),
+        ) { Text("Standort · 08:39 → kein Hinweis", fontWeight = FontWeight.Bold) }
+        Button(
+            onClick = { onSyntheticReminder(8, 40, true, true) },
+            modifier = Modifier.fillMaxWidth().testTag("synthetic-location-0840"),
+        ) { Text("Standort · 08:40 → geplant für 08:45", fontWeight = FontWeight.Bold) }
+        Button(
+            onClick = { onSyntheticReminder(8, 45, true, true) },
+            modifier = Modifier.fillMaxWidth().testTag("synthetic-location-0845"),
+        ) { Text("Standort · 08:45 → sofort", fontWeight = FontWeight.Bold) }
+        Button(
+            onClick = { onSyntheticReminder(8, 50, true, true) },
+            modifier = Modifier.fillMaxWidth().testTag("synthetic-location-0850"),
+        ) { Text("Standort · 08:50 → sofort (Fensterende)", fontWeight = FontWeight.Bold) }
+        Button(
+            onClick = { onSyntheticReminder(8, 51, true, true) },
+            modifier = Modifier.fillMaxWidth().testTag("synthetic-location-0851"),
+        ) { Text("Standort · 08:51 → kein Hinweis", fontWeight = FontWeight.Bold) }
+        TextButton(
+            onClick = { onSyntheticReminder(8, 40, true, false) },
+            modifier = Modifier.fillMaxWidth().testTag("synthetic-clear"),
+        ) { Text("Test-Hinweise löschen") }
+    }
+    result?.let { text ->
+        Text(
+            text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .testTag("synthetic-result"),
         )
     }
 }

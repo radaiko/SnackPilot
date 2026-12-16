@@ -386,6 +386,20 @@ fn cancel_is_single_flight() {
 
 #[test]
 /// @req REQ-SCR-02
+fn failed_batch_preserves_selection_and_publishes_error() {
+    let (model, _) = demo_model("batch-missing");
+    model.begin_order_selection();
+    model.toggle_order_selection("missing-position");
+    assert!(model.cancel_selected_orders());
+    let state = model.state();
+    assert!(state.orders_error.is_some());
+    assert!(state.order_selection_mode);
+    assert_eq!(state.selected_order_ids, ["missing-position"]);
+    assert!(!state.busy);
+}
+
+#[test]
+/// @req REQ-SCR-02
 fn batch_cancel_emits_one_track_with_the_selection_count() {
     let (model, fake) = demo_model("batch");
     order_one(&model, MenuCategory::Menu1);

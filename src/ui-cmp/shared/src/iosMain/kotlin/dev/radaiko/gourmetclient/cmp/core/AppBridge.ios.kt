@@ -103,4 +103,11 @@ internal object IosBridge : AppBridge {
 
     /** Nothing to release: the instance is a process-wide Rust static. */
     override fun close() = Unit
+
+    override fun syntheticReminderEvent(
+        hour: Int,
+        minute: Int,
+        inside: Boolean,
+        hasLocation: Boolean,
+    ): String = BridgeFfi.syntheticReminderEvent(hour, minute, inside, hasLocation)
 }

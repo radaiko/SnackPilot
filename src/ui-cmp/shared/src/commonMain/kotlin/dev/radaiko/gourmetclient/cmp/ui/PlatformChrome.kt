@@ -16,5 +16,8 @@ expect fun fabBottomInset(): Dp
  */
 expect fun usesPillTabBar(): Boolean
 
+/** iOS draws the tab bar natively with Liquid Glass; Compose does not paint its own bar. */
+expect fun usesNativeTabBar(): Boolean
+
 /** Whether the host is Android, where §3.8 adds the background-activity hint. */
 expect fun isAndroidPlatform(): Boolean

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runComposeUiTest
 import dev.radaiko.gourmetclient.cmp.model.Alert
 import dev.radaiko.gourmetclient.cmp.model.NotificationsView
@@ -187,6 +188,59 @@ class NotificationsScreenTest {
         onNodeWithTag("alert-title", useUnmergedTree = true).assertTextEquals("Berechtigung fehlt")
         onNodeWithText("OK").performClick()
         assertEquals(1, acked)
+    }
+
+    @Test
+    fun synthetic_controls_only_appear_in_a_test_build_and_report_what_was_run() = runComposeUiTest {
+        var calls = emptyList<String>()
+        var result by mutableStateOf<String?>(null)
+        setContent {
+            NotificationsScreen(
+                view = base,
+                isAndroid = false,
+                onToggleReminder = {},
+                onSelectTime = { _, _ -> },
+                onSetLocation = {},
+                onClearLocation = {},
+                onActivateLog = {},
+                onSendLog = {},
+                onDiscardLog = {},
+                onOpenAppSettings = {},
+                onAcknowledgeAlert = {},
+                onBack = {},
+                syntheticReminderTest = true,
+                syntheticResult = result,
+                onSyntheticReminder = { h, m, inside, hasLocation ->
+                    calls = calls + "$h:$m:$inside:$hasLocation"
+                    result = "ergebnis"
+                },
+            )
+        }
+
+        onNodeWithTag("synthetic-no-location-0845").performScrollTo().performClick()
+        onNodeWithTag("synthetic-location-0839").performScrollTo().performClick()
+        onNodeWithTag("synthetic-location-0840").performScrollTo().performClick()
+        onNodeWithTag("synthetic-location-0845").performScrollTo().performClick()
+        onNodeWithTag("synthetic-location-0850").performScrollTo().performClick()
+        onNodeWithTag("synthetic-location-0851").performScrollTo().performClick()
+        assertEquals(
+            listOf(
+                "8:45:true:false",
+                "8:39:true:true",
+                "8:40:true:true",
+                "8:45:true:true",
+                "8:50:true:true",
+                "8:51:true:true",
+            ),
+            calls,
+        )
+        onNodeWithTag("synthetic-result").performScrollTo().assertTextEquals("ergebnis")
+    }
+
+    @Test
+    fun synthetic_controls_are_hidden_in_normal_builds() = runComposeUiTest {
+        setContent { Screen(base) }
+        onNodeWithTag("synthetic-no-location-0845").assertDoesNotExist()
     }
 
     @Composable private fun Screen(

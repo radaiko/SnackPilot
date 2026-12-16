@@ -51,12 +51,16 @@ fun SettingsScreen(
 ) {
     var privacyOpen by remember { mutableStateOf(false) }
 
-    Surface(modifier = modifier.fillMaxSize().testTag("settings-screen")) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxSize().testTag("settings-screen"),
+    ) {
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 20.dp, bottom = 20.dp + fabBottomInset()),
         ) {
             SettingsRow(
                 title = SettingsRoute.Kantine.title,

@@ -9,15 +9,23 @@ plugins {
 // change the port needs, and it only affects this new module.
 // A plain java.io.File, not a Provider: AGP 9 rejects Provider instances in sourceSets.
 val coreJniLibs = layout.projectDirectory.dir("build/coreJniLibs").asFile
+// Opt-in test-only harness: `-PsyntheticReminderTest=true` compiles the synthetic trigger into
+// the Rust bridge and exposes the hidden controls in a debug APK. Release and aggregate tasks
+// ignore the property, so it can never turn on in a release build.
+val debugBuildRequested = gradle.startParameter.taskNames.any { it.endsWith("Debug", ignoreCase = true) }
+val syntheticReminderTest =
+    providers.gradleProperty("syntheticReminderTest").orNull == "true" && debugBuildRequested
 
 val buildBridgeSo by tasks.registering(Exec::class) {
     group = "build"
     description = "Cross-compile snackpilot-cmp-bridge into jniLibs for the emulator and ARM devices."
     val outDir = coreJniLibs
+    inputs.property("syntheticReminderTest", syntheticReminderTest)
     outputs.dir(coreJniLibs)
     workingDir = project.file("../bridge")
     doFirst {
         outDir.mkdirs()
+        if (syntheticReminderTest) environment("SNACKPILOT_SYNTHETIC_REMINDER", "1") else environment.remove("SNACKPILOT_SYNTHETIC_REMINDER")
         val sdk = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
             ?: error("ANDROID_HOME is not set; the NDK is required to build the bridge for Android")
         if (System.getenv("ANDROID_NDK_HOME").isNullOrEmpty()) {
@@ -25,7 +33,7 @@ val buildBridgeSo by tasks.registering(Exec::class) {
                 ?: error("no NDK under $sdk/ndk; install one (sdkmanager \"ndk;30.0.16248370\")")
             environment("ANDROID_NDK_HOME", ndk.absolutePath)
         }
-        println("buildBridgeSo: NDK=${environment["ANDROID_NDK_HOME"]}")
+        println("buildBridgeSo: NDK=${environment["ANDROID_NDK_HOME"]} synthetic=$syntheticReminderTest")
     }
     commandLine(
         "cargo", "ndk",
@@ -54,13 +62,20 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.0.1-cmp.1"
+        buildConfigField("boolean", "SYNTHETIC_REMINDER_TEST", syntheticReminderTest.toString())
     }
 
     buildTypes {
-        getByName("release") { isMinifyEnabled = false }
+        getByName("release") {
+            isMinifyEnabled = false
+            buildConfigField("boolean", "SYNTHETIC_REMINDER_TEST", "false")
+        }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

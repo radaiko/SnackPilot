@@ -2,10 +2,11 @@
 //! (demo-mode.md §3, §6). Mirrors the live `GourmetApi` method surface; performs ZERO
 //! network. A fresh instance is created on each demo login; menus are generated once and
 //! cached on the instance.
-use crate::datetime::{local_date_key, local_epoch_from_parts, Clock};
+use crate::datetime::{is_ordering_cutoff, local_date_key, local_epoch_from_parts, Clock};
 use crate::demo::data::{generate_demo_billings, generate_demo_menus};
 use crate::domain::{Bill, Credentials, GourmetUserInfo, MenuItem, OrderedMenu};
 use crate::error::CoreResult;
+use crate::gourmet::api::{AddOutcome, CancelOutcome};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -86,14 +87,28 @@ impl DemoGourmetApi {
 
     /// For each `(menu_id, date_key)` find the cached item by id+day and append an order
     /// (§3, §6). The menuId is deliberately not stored on the order.
-    pub async fn add_to_cart(&self, items: Vec<(String, String)>) -> CoreResult<()> {
+    pub async fn add_to_cart(&self, items: Vec<(String, String)>) -> AddOutcome {
+        let mut outcome = AddOutcome::default();
+        let mut allowed = Vec::new();
+        for (menu_id, date_key) in items {
+            if is_ordering_cutoff(self.clock.as_ref(), &date_key) {
+                outcome.blocked.push((menu_id, date_key));
+            } else {
+                allowed.push((menu_id, date_key));
+            }
+        }
+        if allowed.is_empty() {
+            return outcome;
+        }
         let mut st = self.state.lock().unwrap();
         if st.menus.is_none() {
             st.menus = Some(generate_demo_menus(self.clock.as_ref()));
         }
         let menus = st.menus.clone().unwrap();
-        for (menu_id, date_key) in items {
-            let found = menus.iter().find(|m| m.id == menu_id && m.day == date_key);
+        for (menu_id, date_key) in &allowed {
+            let found = menus
+                .iter()
+                .find(|m| m.id == *menu_id && m.day == *date_key);
             let (title, subtitle) = match found {
                 Some(m) => (m.title.clone(), m.subtitle.clone()),
                 None => ("Demo Menü".to_string(), String::new()),
@@ -102,13 +117,14 @@ impl DemoGourmetApi {
             st.orders.push(OrderedMenu {
                 position_id: format!("demo-pos-{n}"),
                 eating_cycle_id: format!("demo-cycle-{n}"),
-                date_epoch_ms: epoch_for_day(&date_key),
+                date_epoch_ms: epoch_for_day(date_key),
                 title,
                 subtitle,
                 approved: false,
             });
         }
-        Ok(())
+        outcome.ordered = allowed;
+        outcome
     }
 
     /// Marks all in-memory orders approved (§3).
@@ -119,15 +135,24 @@ impl DemoGourmetApi {
         Ok(())
     }
 
-    /// Removes orders whose positionId is in the set (§3).
-    pub async fn cancel_orders(&self, position_ids: Vec<String>) -> CoreResult<()> {
-        let set: HashSet<String> = position_ids.into_iter().collect();
+    /// Removes orders whose positionId is eligible under the cutoff (§3).
+    pub async fn cancel_orders(&self, targets: Vec<(String, String)>) -> CancelOutcome {
+        let mut outcome = CancelOutcome::default();
+        let mut cancelled = HashSet::new();
+        for (position_id, date_key) in targets {
+            if is_ordering_cutoff(self.clock.as_ref(), &date_key) {
+                outcome.blocked.push(position_id);
+            } else {
+                cancelled.insert(position_id.clone());
+                outcome.cancelled.push(position_id);
+            }
+        }
         self.state
             .lock()
             .unwrap()
             .orders
-            .retain(|o| !set.contains(&o.position_id));
-        Ok(())
+            .retain(|o| !cancelled.contains(&o.position_id));
+        outcome
     }
 
     pub async fn get_billings(&self, check_last_month_number: &str) -> CoreResult<Vec<Bill>> {
@@ -199,10 +224,14 @@ mod tests {
     async fn add_to_cart_creates_order_and_marks_menu_ordered() {
         let api = DemoGourmetApi::new(clock());
         let menus = api.get_menus().await.unwrap();
-        let target = &menus[0];
-        api.add_to_cart(vec![(target.id.clone(), target.day.clone())])
-            .await
+        let target = menus
+            .iter()
+            .find(|m| !crate::datetime::is_ordering_cutoff(api.clock.as_ref(), &m.day))
             .unwrap();
+        let outcome = api
+            .add_to_cart(vec![(target.id.clone(), target.day.clone())])
+            .await;
+        assert!(outcome.error.is_none(), "{:?}", outcome.error);
 
         let orders = api.get_orders().await.unwrap();
         assert_eq!(orders.len(), 1);
@@ -220,16 +249,22 @@ mod tests {
     async fn confirm_then_cancel_workflow() {
         let api = DemoGourmetApi::new(clock());
         let menus = api.get_menus().await.unwrap();
-        api.add_to_cart(vec![(menus[0].id.clone(), menus[0].day.clone())])
-            .await
+        let target = menus
+            .iter()
+            .find(|m| !crate::datetime::is_ordering_cutoff(api.clock.as_ref(), &m.day))
             .unwrap();
+        let outcome = api
+            .add_to_cart(vec![(target.id.clone(), target.day.clone())])
+            .await;
+        assert!(outcome.error.is_none(), "{:?}", outcome.error);
         api.confirm_orders().await.unwrap();
         let orders = api.get_orders().await.unwrap();
         assert!(orders.iter().all(|o| o.approved));
 
-        api.cancel_orders(vec![orders[0].position_id.clone()])
-            .await
-            .unwrap();
+        let outcome = api
+            .cancel_orders(vec![(orders[0].position_id.clone(), target.day.clone())])
+            .await;
+        assert!(outcome.error.is_none(), "{:?}", outcome.error);
         assert!(api.get_orders().await.unwrap().is_empty());
     }
 
@@ -243,9 +278,10 @@ mod tests {
         .await
         .unwrap();
         let menus = api.get_menus().await.unwrap();
-        api.add_to_cart(vec![(menus[0].id.clone(), menus[0].day.clone())])
-            .await
-            .unwrap();
+        let outcome = api
+            .add_to_cart(vec![(menus[0].id.clone(), menus[0].day.clone())])
+            .await;
+        assert!(outcome.error.is_none(), "{:?}", outcome.error);
         api.logout().await.unwrap();
         assert!(!api.is_authenticated());
         assert!(api.get_orders().await.unwrap().is_empty());

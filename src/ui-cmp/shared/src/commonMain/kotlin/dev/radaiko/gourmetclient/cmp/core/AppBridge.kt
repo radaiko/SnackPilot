@@ -81,6 +81,9 @@ interface AppBridge {
     fun toggle(menuId: String, day: String)
     fun submit()
     fun close()
+
+    /** Test-only synthetic geofence reminder; only a test build's host shows the controls. */
+    fun syntheticReminderEvent(hour: Int, minute: Int, inside: Boolean, hasLocation: Boolean): String
 }
 
 /** Decoder shared by every platform. */

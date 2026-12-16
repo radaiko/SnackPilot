@@ -45,6 +45,7 @@ import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_start
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_deferred
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_bootstrap_settled
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit
+import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_synthetic_reminder_event
 import bridgeffi.uniffi_snackpilot_cmp_bridge_fn_func_bridge_toggle
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.CValue
@@ -356,6 +357,24 @@ internal object BridgeFfi {
         val status = alloc<RustCallStatus>()
         uniffi_snackpilot_cmp_bridge_fn_func_bridge_submit(status.ptr)
         checkStatus(status.ptr)
+    }
+
+    fun syntheticReminderEvent(
+        hour: Int,
+        minute: Int,
+        inside: Boolean,
+        hasLocation: Boolean,
+    ): String = memScoped {
+        val status = alloc<RustCallStatus>()
+        val buffer = uniffi_snackpilot_cmp_bridge_fn_func_bridge_synthetic_reminder_event(
+            hour.toUByte(),
+            minute.toUByte(),
+            if (inside) 1.toByte() else 0.toByte(),
+            if (hasLocation) 1.toByte() else 0.toByte(),
+            status.ptr,
+        )
+        checkStatus(status.ptr)
+        readString(buffer, status.ptr)
     }
 
     // ---- buffer plumbing ----
