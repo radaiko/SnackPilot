@@ -2,8 +2,14 @@ appId: dev.radaiko.gourmetclient.cmp
 ---
 # The port's iOS gate, from a cold start: the Kantine login form, the demo credentials that v1
 # uses for App Store review (zero network), then the menus screen the login unlocks.
+- setLocation:
+    latitude: 48.2082
+    longitude: 16.3738
 - launchApp:
     clearState: true
+    clearKeychain: true
+    permissions:
+      location: always
 - tapOn:
     text: "Allow"
     optional: true
@@ -28,6 +34,10 @@ appId: dev.radaiko.gourmetclient.cmp
     text: "6,00 €"
 - assertNotVisible:
     text: "Bestellen.*"
+# Select next Monday so today's ordering cutoff cannot disable the demo menu.
+- tapOn:
+    text: "Mo"
+    index: 1
 # The demo menu rotates daily (LCG), so tap the first category rather than a named dish.
 - tapOn:
     text: "MENÜ I"
