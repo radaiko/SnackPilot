@@ -47,7 +47,7 @@ case "$MODE" in
         cp "$TMP/snackpilot_cmp_bridge.swift" "$OUT/snackpilot_cmp_bridge.swift"
         cat > "$OUT/bridge.def" <<'DEF'
 headers = snackpilot_cmp_bridgeFFI.h
-package = coreffi
+package = bridgeffi
 DEF
         rm -rf "$TMP"
         echo "▸ $(ls -1 "$OUT")"
