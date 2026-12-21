@@ -190,3 +190,43 @@ journeys:
   - id: plt-06-bridge-failures-contained
     reqs: [REQ-PLT-06]
     required: [unit, simulator, emulator]
+
+  # --- rendered gate journeys (Maestro through the device gateway) ------------
+  # The port's own gate flows are the rendered evidence for the UI requirements:
+  # ios-menus.yaml on the iOS simulator and full.yaml on the Android emulator.
+  - id: gate-ios-menus
+    reqs: [REQ-SCR-01, REQ-SCR-02, REQ-SCR-03, REQ-SCR-04, REQ-SCR-05, REQ-SCR-06, REQ-SCR-07, REQ-SCR-08, REQ-UI-04, REQ-UI-05, REQ-UI-06]
+    required: [simulator]
+    platforms:
+      ios-sim:
+        surface: simulator
+        driver: maestro-gateway
+        layer: simulator
+        flow: src/ui-cmp/maestro/ios-menus.yaml
+        options:
+          platform: ios
+          timeout: 900
+  - id: gate-android-full
+    reqs: [REQ-SCR-01, REQ-SCR-02, REQ-SCR-03, REQ-SCR-04, REQ-SCR-05, REQ-SCR-06, REQ-SCR-07, REQ-SCR-08, REQ-UI-04, REQ-UI-05, REQ-UI-06]
+    required: [emulator]
+    platforms:
+      android-emu:
+        surface: emulator
+        driver: maestro-gateway
+        layer: emulator
+        flow: src/ui-cmp/maestro/full.yaml
+        options:
+          platform: android
+          timeout: 900
+  - id: gate-android-order
+    reqs: [REQ-SCR-01, REQ-SCR-05]
+    required: [emulator]
+    platforms:
+      android-emu:
+        surface: emulator
+        driver: maestro-gateway
+        layer: emulator
+        flow: src/ui-cmp/maestro/menus.yaml
+        options:
+          platform: android
+          timeout: 900
