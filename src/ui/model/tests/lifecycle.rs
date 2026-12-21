@@ -35,6 +35,8 @@ fn bootstrap_tracks_app_launched() {
 
 /// @req REQ-PLT-03
 #[test]
+/// @req REQ-NTF-06
+/// @req REQ-NTF-10
 fn geofence_restore_runs_once_across_two_launches() {
     let platform = Arc::new(FakePlatform::new());
     platform.set_location(Some(snackpilot_model::LocationFix {
