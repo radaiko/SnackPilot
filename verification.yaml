@@ -100,6 +100,21 @@ journeys:
   - id: ntf-05-reminder-permission-gate
     reqs: [REQ-NTF-05]
     required: [unit, simulator, emulator]
+    platforms:
+      ios-sim:
+        surface: simulator
+        driver: maestro-gateway
+        layer: simulator
+        flow: verification/journeys/ntf-05-reminder-permission.yaml
+        options:
+          platform: ios
+      android-emu:
+        surface: emulator
+        driver: maestro-gateway
+        layer: emulator
+        flow: verification/journeys/ntf-05-reminder-permission.yaml
+        options:
+          platform: android
   - id: ntf-06-ios-background-refresh
     reqs: [REQ-NTF-06]
     required: [unit, physical-device]

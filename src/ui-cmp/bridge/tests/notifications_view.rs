@@ -16,6 +16,7 @@ fn view(bridge: &Bridge) -> Value {
 }
 
 #[test]
+/// @req REQ-NTF-04
 fn a_fresh_bridge_has_the_reminder_off_twelve_chips_and_an_inactive_log() {
     let (_dir, bridge) = new();
     let v = view(&bridge);
@@ -44,6 +45,7 @@ fn a_fresh_bridge_has_the_reminder_off_twelve_chips_and_an_inactive_log() {
 }
 
 #[test]
+/// @req REQ-NTF-04
 fn enabling_the_reminder_keeps_the_default_time_and_marks_its_chip() {
     let (_dir, bridge) = new();
     bridge.set_reminder_enabled(true);
@@ -67,6 +69,7 @@ fn enabling_the_reminder_keeps_the_default_time_and_marks_its_chip() {
 }
 
 #[test]
+/// @req REQ-NTF-04
 fn a_chip_is_persisted_immediately_and_survives_a_restart() {
     let (dir, bridge) = new();
     bridge.set_reminder_enabled(true);

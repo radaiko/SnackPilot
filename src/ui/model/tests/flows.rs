@@ -250,6 +250,7 @@ fn geofence_events_without_a_saved_location_deliver_no_location_notice() {
 
 // @req REQ-PLT-06
 #[test]
+/// @req REQ-NTF-05
 fn reminder_toggle_denied_leaves_switch_off_with_berechtigung_fehlt() {
     let (model, fake, dir) = signed_in("reminder_denied");
     fake.set_notification_permission(false);
@@ -289,6 +290,7 @@ fn reminder_toggle_denied_leaves_switch_off_with_berechtigung_fehlt() {
 // @req REQ-PLT-02
 // @req REQ-PLT-06
 #[test]
+/// @req REQ-NTF-05
 fn enabling_schedules_the_reminder_and_disabling_cancels_the_same_id() {
     use chrono::{Local, Timelike};
     use chrono_tz::Europe::Vienna;
@@ -354,6 +356,7 @@ fn enabling_schedules_the_reminder_and_disabling_cancels_the_same_id() {
 
 // @req REQ-PLT-02
 #[test]
+/// @req REQ-NTF-04
 fn reminder_time_persists_under_its_own_keys_and_in_core() {
     let (model, _fake, dir) = signed_in("reminder_time");
     model.set_daily_reminder_enabled(true);
@@ -399,6 +402,7 @@ fn reminder_time_persists_under_its_own_keys_and_in_core() {
 
 // @req REQ-PLT-06
 #[test]
+/// @req REQ-NTF-04
 fn out_of_range_reminder_times_are_rejected() {
     // v1's picker only produces 11:00-13:45 (04-ui-ux §3.8), so an
     // out-of-range call is garbage: it must not persist or reach the state.
@@ -452,6 +456,7 @@ fn out_of_range_reminder_times_are_rejected() {
 
 // @req REQ-PLT-06
 #[test]
+/// @req REQ-NTF-04
 fn stored_garbage_reminder_time_loads_as_none() {
     // A hand-edited/corrupt store must not surface an impossible time
     // (load falls back to "not configured", like core's loader, cache.rs:64).
@@ -562,6 +567,7 @@ fn prop<'a>(props: &'a std::collections::HashMap<String, String>, key: &str) -> 
 
 // @req REQ-PLT-04
 #[test]
+/// @req REQ-NTF-04
 fn reminder_toggle_reports_the_switch_and_the_configured_time() {
     let (model, fake, _dir) = signed_in("analytics_toggle");
     model.set_daily_reminder_time(13, 30);
@@ -650,5 +656,34 @@ fn geofence_adoption_and_removal_are_reported() {
         tracked(&fake, "notification.locationCleared").len(),
         1,
         "removing the location is reported too"
+    );
+}
+
+// ---- background check body (REQ-NTF-13) ----
+
+/// The background body re-evaluates the reminders from the cached orders and
+/// runs the isolated menu check: it never reads Ventopay credentials and never
+/// starts a billing load, so background execution adds no billing scrape.
+/// @req REQ-NTF-13
+#[test]
+fn background_checks_read_no_ventopay_state_and_load_no_billing() {
+    let (model, fake, _dir) = signed_in("bg_body");
+    let before = fake.calls().len();
+    model.run_background_checks();
+    let calls: Vec<String> = fake.calls().into_iter().skip(before).collect();
+    assert!(
+        !calls.iter().any(|c| c.contains("ventopay")),
+        "the background body touched Ventopay state: {calls:?}"
+    );
+    assert!(
+        calls.iter().all(|c| c == "get_credential(gourmet_username)"
+            || c == "get_credential(gourmet_password)"
+            || c == "notify"
+            || c.starts_with("track(")),
+        "unexpected platform calls in the background body: {calls:?}"
+    );
+    assert!(
+        !model.state().billing_loading,
+        "a background check must not load billing"
     );
 }
