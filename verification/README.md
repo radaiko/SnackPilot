@@ -73,17 +73,59 @@ rejects a waiver, delete its entry and the requirement returns to scope.
 The remaining 33 requirements carry the layer set a port of their kind needs; for the
 UI requirements that includes rendered evidence on both shipped platforms.
 
-## Known gaps at adoption (baseline)
+## Current state (baseline adoption, `feat/cmp-port`)
 
-- The Compose port's Kotlin tests (`src/ui-cmp/shared/src/*Test`) carry **no `@req`
-  tags**, so none of their results are traceable; the bridge tests tag only
-  `REQ-SCR-01`/`REQ-SCR-02`.
-- The existing Maestro flows (`src/ui-cmp/maestro/*.yaml`) are not mapped to requirement
-  IDs and use commands outside reqverify's deterministic `maestro` driver subset
-  (`setLocation`, `launchApp.permissions`, `assertNotVisible`, `runFlow`), so no rendered
-  journey runs through reqverify yet.
-- No `simulator`/`emulator`/`physical-device`/`release` evidence exists yet; `check`
-  exits non-zero until those journeys are written and run.
-- Tags for `REQ-UI-10` … `REQ-UI-16` and `REQ-DST-04` reference requirements that are not
-  in the five current specs (they live in `openspec/changes/*`), hence the `unclassified`
-  rows and dangling-tag diagnostics.
+Run `reqverify report` for the live matrix; on commit `196ae3e` it was:
+
+- **7 verified** — the unit-only notification requirements (`REQ-NTF-01`, `-02`, `-03`,
+  `-04`, `-13`), `REQ-PLT-04`, `REQ-UI-08`.
+- **ios simulator gate passed** (`gate-ios-menus`, build `mac:621aad…`): the port's
+  `ios-menus.yaml` flow driven through the device gateway, carrying `REQ-SCR-01..08`,
+  `REQ-UI-04/-05/-06`.
+- **unit + simulator** recorded for `REQ-NTF-05` (dedicated permission-gate flow
+  `verification/journeys/ntf-05-reminder-permission.yaml`, passed on simulator) and
+  unit-only for every requirement whose unit tests were retagged (`NTF-04/05/06/08/10`,
+  `SCR-*`, `UI-04/05/06`, `PLT-01/02/03/06`).
+- **Failed — REQ-NTF-07**: the release check
+  `verification/tools/check-ios-info-plist.py` compares the generated Info.plist with the
+  requirement and fails: `UIBackgroundModes` is `[location, fetch]` (spec: `["fetch"]`),
+  `BGTaskSchedulerPermittedIdentifiers` is `dev.radaiko.gourmetclient.sync` (spec:
+  `dev.radaiko.gourmetclient.menu-refresh`, HostBridge uses the same `.sync` id),
+  `CFBundleIdentifier` is the interim `…cmp` id, and `ITSAppUsesNonExemptEncryption` and
+  a scene manifest are absent. This is a real spec/code disagreement to resolve.
+- **Missing implementations (unverifiable, no journey can pass)**:
+  `REQ-PLT-05` — nothing calls `set_app_icon` (`docs/port/02-status.md`: "stays unused
+  because the model never calls it"); `REQ-NTF-14` — no Einstellungen → Diagnose row and
+  no `Hintergrund-Sync` control exists.
+- **Blocked by infrastructure**: the Android emulators (`android-vm` ci34/ci35) report a
+  successful `app install` but the package is not on the device afterwards
+  (`launch`: "no launcher activity found", Maestro: "Package … is not installed"), and
+  Maestro's Android driver also times out starting on the cold emulator. So no
+  `emulator` evidence exists and every UI requirement stays `unit_passed`/
+  `simulator_emulator_passed` unless the emulator install is fixed.
+- **Blocked by device availability**: the physical iPhone (`mac` physical capacity) is
+  offline; `physical-device` layers for `REQ-NTF-06/-09/-10`, `REQ-SCR-08`, `REQ-PLT-03`
+  remain unrecorded. Physical background/geofence delivery cannot be emulated.
+- **Spec inventory**: the six `unclassified` rows (`REQ-UI-10..16`, `REQ-DST-04`) are
+  referenced by tags but live only in the unarchived change deltas
+  (`openspec/changes/{desktop-ui-redesign,mobile-ui-rework}`); `openspec/specs` remains
+  the requirement source and was not edited.
+- The port's Kotlin `desktopTest` suite still carries no `@req` tags, and no JVM/Gradle
+  is available on the dev VM to run it as a `unit` source anyway.
+
+## Tooling notes
+
+- `driver: maestro-gateway` (in `radaiko/reqverify`, branch `feat/device-gateway-driver`)
+  runs a flow through the device gateway's `flow` tool; env `REQVERIFY_GATEWAY_URL`,
+  `REQVERIFY_GATEWAY_TOKEN`, `REQVERIFY_GATEWAY_BUILD_ID` (optional
+  `REQVERIFY_GATEWAY_SERIAL` to reuse a lease). Provenance records the lease's serial,
+  node and `<platform>-<kind>` as `device_id`, `host`, `os_version`.
+- Run rendered journeys on a clean, pushed commit with the build id of that commit:
+
+```sh
+REQVERIFY_GATEWAY_URL=… REQVERIFY_GATEWAY_TOKEN=… \
+REQVERIFY_GATEWAY_BUILD_ID=<build> \
+PYTHONPATH=$HOME/dev/reqverify/src python3 -m reqverify run gate-ios-menus \
+  --root . --platform ios-sim --commit <sha> --clean --pushed --build-id <build>
+```
+
