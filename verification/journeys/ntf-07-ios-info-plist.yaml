@@ -1,0 +1,5 @@
+variables:
+  root: "{{root}}"
+steps:
+  - run: python3 {{root}}/verification/tools/check-ios-info-plist.py {{root}}/src/ui-cmp/iosApp/Info.plist
+    assert_exit: 0
