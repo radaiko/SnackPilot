@@ -1,3 +1,5 @@
+# @req REQ-SCR-01
+# @req REQ-SCR-05
 # The port's Android gate: cold start on the Kantine login form, the demo credentials v1 uses for
 # App Store review (zero network), then a real demo order on the menus screen.
 #

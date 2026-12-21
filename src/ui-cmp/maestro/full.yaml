@@ -1,3 +1,14 @@
+# @req REQ-SCR-01
+# @req REQ-SCR-02
+# @req REQ-SCR-03
+# @req REQ-SCR-04
+# @req REQ-SCR-05
+# @req REQ-SCR-06
+# @req REQ-SCR-07
+# @req REQ-SCR-08
+# @req REQ-UI-04
+# @req REQ-UI-05
+# @req REQ-UI-06
 appId: dev.radaiko.gourmetclient.cmp
 ---
 # The port's full Android flow, from a cold start: the Kantine login form, the demo credentials that v1
