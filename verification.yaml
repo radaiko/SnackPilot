@@ -121,6 +121,12 @@ journeys:
   - id: ntf-07-ios-plist-background-keys
     reqs: [REQ-NTF-07]
     required: [release]
+    platforms:
+      repo:
+        surface: process
+        driver: command
+        layer: release
+        flow: verification/journeys/ntf-07-ios-info-plist.yaml
   - id: ntf-08-shell-delivers-commands
     reqs: [REQ-NTF-08]
     required: [unit, simulator, emulator]
