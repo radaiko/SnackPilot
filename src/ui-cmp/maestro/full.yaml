@@ -43,6 +43,10 @@ appId: dev.radaiko.gourmetclient.cmp
     text: "6,00 €"
 - assertNotVisible:
     text: "Bestellen.*"
+# Select next Monday so today's ordering cutoff cannot disable the demo menu.
+- tapOn:
+    text: "Mo"
+    index: 1
 # The demo menu rotates daily (LCG), so tap the first category rather than a named dish.
 - tapOn:
     text: "MENÜ I"
