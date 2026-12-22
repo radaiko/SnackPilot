@@ -8,8 +8,9 @@ with two kinds of evidence:
 - **execution evidence** — run records written to `verification/runs/` (git-ignored),
   each carrying commit/dirty/pushed provenance, platform, device and artifacts.
 
-A requirement is only `verified` when every layer listed in its `required` list has a
-non-provisional passing record on one common (clean, pushed) commit.
+The report labels a requirement `verified` when required layers have passing records
+on a common commit. This preliminary verdict does not establish that all required
+scenarios and platforms were tested or that build provenance is correct.
 
 The tool is the separate repo [`radaiko/reqverify`](https://github.com/radaiko/reqverify)
 (Apache-2.0, Python 3.11+, stdlib only). Run it from a checkout without installing:
@@ -75,20 +76,18 @@ UI requirements that includes rendered evidence on both shipped platforms.
 
 ## Current state (baseline adoption, `feat/cmp-port`)
 
-Run `reqverify report` for the live matrix; on commit `196ae3e` it was:
+The current report is provisional and must not be used as a coverage verdict:
 
-- **7 verified** — the unit-only notification requirements (`REQ-NTF-01`, `-02`, `-03`,
-  `-04`, `-13`), `REQ-PLT-04`, `REQ-UI-08`.
-- **ios simulator gate passed** (`gate-ios-menus`, build `mac:621aad…`): the port's
-  `ios-menus.yaml` flow driven through the device gateway, carrying `REQ-SCR-01..08`,
-  `REQ-UI-04/-05/-06`.
-- **unit + simulator** recorded for `REQ-NTF-05` (dedicated permission-gate flow
-  `verification/journeys/ntf-05-reminder-permission.yaml`, passed on simulator) and
-  unit-only for every requirement whose unit tests were retagged (`NTF-04/05/06/08/10`,
-  `SCR-*`, `UI-04/05/06`, `PLT-01/02/03/06`).
-- **Failed — REQ-NTF-07**: the release check
-  `verification/tools/check-ios-info-plist.py` compares the generated Info.plist with the
-  requirement and fails: `UIBackgroundModes` is `[location, fetch]` (spec: `["fetch"]`),
+- The tool reported seven requirements as verified, but scenario coverage, unit-result
+  matching and provenance have not been independently validated.
+- The iOS gate and permission-gate runs recorded as `196ae3e` used a build from
+  `8d529d7`. They cannot establish same-revision evidence and must be rerun against
+  matching builds. Broad flow tags do not establish all scenarios for those IDs.
+- Unit results were converted from Cargo text; test-name collisions and complete
+  ingestion have not been validated.
+- **Source check failed — REQ-NTF-07**: the check
+  `verification/tools/check-ios-info-plist.py` compares the source Info.plist, not the
+  packaged app, with the requirement and fails: `UIBackgroundModes` is `[location, fetch]` (spec: `["fetch"]`),
   `BGTaskSchedulerPermittedIdentifiers` is `dev.radaiko.gourmetclient.sync` (spec:
   `dev.radaiko.gourmetclient.menu-refresh`, HostBridge uses the same `.sync` id),
   `CFBundleIdentifier` is the interim `…cmp` id, and `ITSAppUsesNonExemptEncryption` and
@@ -100,7 +99,8 @@ Run `reqverify report` for the live matrix; on commit `196ae3e` it was:
 - **Blocked by infrastructure**: the Android emulators (`android-vm` ci34/ci35) report a
   successful `app install` but the package is not on the device afterwards
   (`launch`: "no launcher activity found", Maestro: "Package … is not installed"), and
-  Maestro's Android driver also times out starting on the cold emulator. So no
+  Maestro's Android driver also times out starting on the cold emulator. Handed off to
+  reqverify as https://github.com/radaiko/reqverify/issues/6. So no
   `emulator` evidence exists and every UI requirement stays `unit_passed`/
   `simulator_emulator_passed` unless the emulator install is fixed.
 - **Blocked by device availability**: the physical iPhone (`mac` physical capacity) is
