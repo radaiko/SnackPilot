@@ -74,42 +74,44 @@ rejects a waiver, delete its entry and the requirement returns to scope.
 The remaining 33 requirements carry the layer set a port of their kind needs; for the
 UI requirements that includes rendered evidence on both shipped platforms.
 
-## Current state (baseline adoption, `feat/cmp-port`)
+## Current state (commit `81aab67`)
 
-The current report is provisional and must not be used as a coverage verdict:
+See [`verification/COVERAGE.md`](COVERAGE.md) for the full per-requirement matrix,
+evidence scope and blockers as of `81aab67` (7 verified, 11 `error`, 1 `failed`,
+15 `unit_passed`, 5 `tagged_not_executed`, 6 `unclassified`, 27 unapproved waivers).
+Key points:
 
-- The tool reported seven requirements as verified, but scenario coverage, unit-result
-  matching and provenance have not been independently validated.
-- The iOS gate and permission-gate runs recorded as `196ae3e` used a build from
-  `8d529d7`. They cannot establish same-revision evidence and must be rerun against
-  matching builds. Broad flow tags do not establish all scenarios for those IDs.
-- Unit results were converted from Cargo text; test-name collisions and complete
-  ingestion have not been validated.
+- Only records on the target commit count (`report --commit <sha>`); unit results were
+  rerun on `81aab67` (core/model/bridge exit 0, 425 tests). The iOS gate and
+  reminder-permission journeys passed on that commit's simulator build
+  (`mac:2fd19e48-87b1-4350-af1c-eeb56f0c7cd2`).
 - **Source check failed — REQ-NTF-07**: the check
   `verification/tools/check-ios-info-plist.py` compares the source Info.plist, not the
   packaged app, with the requirement and fails: `UIBackgroundModes` is `[location, fetch]` (spec: `["fetch"]`),
   `BGTaskSchedulerPermittedIdentifiers` is `dev.radaiko.gourmetclient.sync` (spec:
-  `dev.radaiko.gourmetclient.menu-refresh`, HostBridge uses the same `.sync` id),
-  `CFBundleIdentifier` is the interim `…cmp` id, and `ITSAppUsesNonExemptEncryption` and
-  a scene manifest are absent. This is a real spec/code disagreement to resolve.
+  `dev.radaiko.gourmetclient.menu-refresh`), `CFBundleIdentifier` is the interim `…cmp` id,
+  and `ITSAppUsesNonExemptEncryption` and a scene manifest are absent. This is a real
+  spec/code disagreement to resolve.
 - **Missing implementations (unverifiable, no journey can pass)**:
   `REQ-PLT-05` — nothing calls `set_app_icon` (`docs/port/02-status.md`: "stays unused
   because the model never calls it"); `REQ-NTF-14` — no Einstellungen → Diagnose row and
   no `Hintergrund-Sync` control exists.
 - **Blocked by infrastructure**: the Android emulators (`android-vm` ci34/ci35) report a
   successful `app install` but the package is not on the device afterwards
-  (`launch`: "no launcher activity found", Maestro: "Package … is not installed"), and
-  Maestro's Android driver also times out starting on the cold emulator. Handed off to
-  reqverify as https://github.com/radaiko/reqverify/issues/6. So no
-  `emulator` evidence exists and every UI requirement stays `unit_passed`/
-  `simulator_emulator_passed` unless the emulator install is fixed.
-- **Blocked by device availability**: the physical iPhone (`mac` physical capacity) is
-  offline; `physical-device` layers for `REQ-NTF-06/-09/-10`, `REQ-SCR-08`, `REQ-PLT-03`
-  remain unrecorded. Physical background/geofence delivery cannot be emulated.
+  (`launch`: "no launcher activity found", Maestro: "Package … is not installed").
+  reqverify records this as an `error` (environment), not a product failure, and the
+  handoff is https://github.com/radaiko/reqverify/issues/6. No `emulator` evidence exists.
+  The allowlisted OnePlus 8T installed and launched the macOS-built APK but was locked,
+  so no UI observation was captured and the gateway cannot run Maestro flows on it.
+- **Blocked by device availability**: physical background/geofence delivery
+  (`REQ-NTF-06/-09/-10`, `REQ-SCR-08`, `REQ-PLT-03`) needs an unlocked physical device.
 - **Spec inventory**: the six `unclassified` rows (`REQ-UI-10..16`, `REQ-DST-04`) are
   referenced by tags but live only in the unarchived change deltas
   (`openspec/changes/{desktop-ui-redesign,mobile-ui-rework}`); `openspec/specs` remains
   the requirement source and was not edited.
+- **Scenario scope**: the broad gate flows tag eleven IDs but cover one happy-path
+  walkthrough; a `verified` layer verdict does not establish every scenario in the
+  requirement. See COVERAGE.md.
 - The port's Kotlin `desktopTest` suite still carries no `@req` tags, and no JVM/Gradle
   is available on the dev VM to run it as a `unit` source anyway.
 
