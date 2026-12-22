@@ -36,10 +36,15 @@ PYTHONPATH=$HOME/dev/reqverify/src python3 -m reqverify record \
   --input /tmp/core.jsonl --input /tmp/model.jsonl --input /tmp/bridge.jsonl \
   --format libtest --layer unit
 
-# verdict matrix and gate
-PYTHONPATH=$HOME/dev/reqverify/src python3 -m reqverify report
-PYTHONPATH=$HOME/dev/reqverify/src python3 -m reqverify check
+# verdict matrix and gate, pinned to one commit
+PYTHONPATH=$HOME/dev/reqverify/src python3 -m reqverify report --commit <sha>
+PYTHONPATH=$HOME/dev/reqverify/src python3 -m reqverify check --commit <sha>
 ```
+
+`--commit <sha>` counts only records of that commit; without it the report shows the
+newest commit on which every required layer passed. An `error` record (environment /
+infrastructure) blocks its layer but is reported separately from a product `failed`
+assertion; a later passing run on the same commit supersedes it.
 
 `cargo-test-to-libtest.py` converts stable `cargo test` text output to the libtest
 JSON-lines format reqverify ingests (nextest JSON and nightly `--format json` are the
