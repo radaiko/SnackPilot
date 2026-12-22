@@ -1,0 +1,253 @@
+# reqverify manifest for SnackPilot (feat/cmp-port, the Compose Multiplatform port).
+#
+# Requirement source: openspec/specs (read-only here; the specs are the gpui-era
+# inventory). Waivers below record where the Compose port supersedes a gpui-specific
+# requirement; they are manifest decisions, NOT edits to openspec/specs, and need the
+# owner's confirmation before the spec is reconciled.
+#
+# Layers:
+#   unit            - Rust core / model / bridge tests and Kotlin desktopTest, ingested
+#                     from their machine-readable results
+#   simulator       - rendered iOS simulator journey with before/after screenshots
+#   emulator        - rendered Android emulator journey with before/after screenshots
+#   physical-device - OS-level delivery/background/geofence evidence on a real device
+#   release         - packaged-artifact inspection (Info.plist, signatures, manifests)
+schema_version: 1
+requirements:
+  source: openspec
+  path: openspec/specs
+  id_pattern: "REQ-[A-Z]+-\\d+"
+test_roots:
+  - src/core
+  - src/ui/model
+  - src/ui-cmp
+layers: [unit, simulator, emulator, physical-device, release, network-contract]
+
+not_applicable:
+  # gpui-specific shell requirements superseded by the Compose Multiplatform port
+  # (docs/port/00-port-plan.md, docs/port/02-status.md).
+  - req: REQ-UI-01
+    reason: "Superseded by the Compose Multiplatform port: the UI is Compose (Kotlin) on a shared Rust model, not one Rust gpui crate (docs/port/00-port-plan.md)."
+  - req: REQ-UI-02
+    reason: "gpui dependency pins do not apply: the port renders with Compose Multiplatform and keeps the Rust model behind UniFFI."
+  - req: REQ-UI-03
+    reason: "gpui-kit single-root-view mechanism does not exist in the Compose hosts; state retention is exercised by the REQ-SCR-09 journeys."
+  - req: REQ-UI-07
+    reason: "The gpui macOS desktop window is not a shipped target of the port; the Compose desktop target is a development/test surface."
+  - req: REQ-UI-09
+    reason: "Superseded by the Compose Multiplatform port: native Swift/Kotlin hosts and UniFFI bindings are the port's architecture."
+  - req: REQ-PLT-07
+    reason: "Desktop fallbacks describe the gpui desktop app; the port ships iOS and Android only."
+  # The desktop updater belongs to the desktop app; docs/port/02-status.md records
+  # "Updates is dropped in v2".
+  - req: REQ-UPD-01
+    reason: "desktop-update belongs to the desktop app; the port ships iOS and Android and v2 drops Updates (docs/port/02-status.md)."
+  - req: REQ-UPD-02
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-03
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-04
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-05
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-06
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-07
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-08
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-09
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-10
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-11
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-12
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-13
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-14
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-15
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-16
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-17
+    reason: "desktop-update belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-18
+    reason: "desktop-update release manifests belong to the desktop app; not part of the port."
+  - req: REQ-UPD-19
+    reason: "desktop-update signing-key custody belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-20
+    reason: "desktop-update disclosure belongs to the desktop app; not part of the port."
+  - req: REQ-UPD-21
+    reason: "The desktop requirements document describes the desktop app; not part of the port."
+
+journeys:
+  # --- notification pipeline -------------------------------------------------
+  - id: ntf-01-core-kv-reminder-settings
+    reqs: [REQ-NTF-01]
+    required: [unit]
+  - id: ntf-02-post-fetch-commands
+    reqs: [REQ-NTF-02]
+    required: [unit]
+  - id: ntf-03-headless-order-sync
+    reqs: [REQ-NTF-03]
+    required: [unit]
+  - id: ntf-04-reminder-window-defaults
+    reqs: [REQ-NTF-04]
+    required: [unit]
+  - id: ntf-05-reminder-permission-gate
+    reqs: [REQ-NTF-05]
+    required: [unit, simulator, emulator]
+    platforms:
+      ios-sim:
+        surface: simulator
+        driver: maestro-gateway
+        layer: simulator
+        flow: verification/journeys/ntf-05-reminder-permission.yaml
+        options:
+          platform: ios
+      android-emu:
+        surface: emulator
+        driver: maestro-gateway
+        layer: emulator
+        flow: verification/journeys/ntf-05-reminder-permission.yaml
+        options:
+          platform: android
+  - id: ntf-06-ios-background-refresh
+    reqs: [REQ-NTF-06]
+    required: [unit, physical-device]
+  - id: ntf-07-ios-plist-background-keys
+    reqs: [REQ-NTF-07]
+    required: [release]
+    platforms:
+      repo:
+        surface: process
+        driver: command
+        layer: release
+        flow: verification/journeys/ntf-07-ios-info-plist.yaml
+  - id: ntf-08-shell-delivers-commands
+    reqs: [REQ-NTF-08]
+    required: [unit, simulator, emulator]
+  - id: ntf-09-ios-fire-now
+    reqs: [REQ-NTF-09]
+    required: [unit, simulator, physical-device]
+  - id: ntf-10-android-background-sync
+    reqs: [REQ-NTF-10]
+    required: [unit, physical-device]
+  - id: ntf-11-android-post-notifications-gate
+    reqs: [REQ-NTF-11]
+    required: [unit, emulator]
+  - id: ntf-12-android-channels-and-alarms
+    reqs: [REQ-NTF-12]
+    required: [unit, emulator]
+  - id: ntf-13-no-extra-scraping
+    reqs: [REQ-NTF-13]
+    required: [unit]
+  - id: ntf-14-manual-background-sync
+    reqs: [REQ-NTF-14]
+    required: [unit, simulator, emulator]
+
+  # --- screens ---------------------------------------------------------------
+  - id: scr-01-menus
+    reqs: [REQ-SCR-01]
+    required: [unit, simulator, emulator]
+  - id: scr-02-orders
+    reqs: [REQ-SCR-02]
+    required: [unit, simulator, emulator]
+  - id: scr-03-billing
+    reqs: [REQ-SCR-03]
+    required: [unit, simulator, emulator]
+  - id: scr-04-settings-and-dialogs
+    reqs: [REQ-SCR-04]
+    required: [unit, simulator, emulator]
+  - id: scr-05-kantine-login
+    reqs: [REQ-SCR-05]
+    required: [unit, simulator, emulator]
+  - id: scr-06-automaten-login
+    reqs: [REQ-SCR-06]
+    required: [unit, simulator, emulator]
+  - id: scr-07-appearance
+    reqs: [REQ-SCR-07]
+    required: [unit, simulator, emulator]
+  - id: scr-08-notifications
+    reqs: [REQ-SCR-08]
+    required: [unit, simulator, emulator, physical-device]
+  - id: scr-09-bootstrap-refresh
+    reqs: [REQ-SCR-09]
+    required: [unit, simulator, emulator]
+
+  # --- shell behaviour that survives the port ---------------------------------
+  - id: ui-04-four-tab-navigation
+    reqs: [REQ-UI-04]
+    required: [unit, simulator, emulator]
+  - id: ui-05-theme-and-accent
+    reqs: [REQ-UI-05]
+    required: [unit, simulator, emulator]
+  - id: ui-06-fonts-icons-german-text
+    reqs: [REQ-UI-06]
+    required: [unit, simulator, emulator]
+  - id: ui-08-core-only-network-path
+    reqs: [REQ-UI-08]
+    required: [unit]
+
+  # --- platform bridge --------------------------------------------------------
+  - id: plt-01-credentials-secure-store
+    reqs: [REQ-PLT-01]
+    required: [unit, simulator, emulator]
+  - id: plt-02-notification-delivery
+    reqs: [REQ-PLT-02]
+    required: [unit, simulator, emulator]
+  - id: plt-03-company-geofence
+    reqs: [REQ-PLT-03]
+    required: [unit, simulator, emulator, physical-device]
+  - id: plt-04-analytics-forwarding
+    reqs: [REQ-PLT-04]
+    required: [unit]
+  - id: plt-05-alternate-app-icon
+    reqs: [REQ-PLT-05]
+    required: [unit, simulator, emulator]
+  - id: plt-06-bridge-failures-contained
+    reqs: [REQ-PLT-06]
+    required: [unit, simulator, emulator]
+
+  # --- rendered gate journeys (Maestro through the device gateway) ------------
+  # The port's own gate flows are the rendered evidence for the UI requirements:
+  # ios-menus.yaml on the iOS simulator and full.yaml on the Android emulator.
+  - id: gate-ios-menus
+    reqs: [REQ-SCR-01, REQ-SCR-02, REQ-SCR-03, REQ-SCR-04, REQ-SCR-05, REQ-SCR-06, REQ-SCR-07, REQ-SCR-08, REQ-UI-04, REQ-UI-05, REQ-UI-06]
+    required: [simulator]
+    platforms:
+      ios-sim:
+        surface: simulator
+        driver: maestro-gateway
+        layer: simulator
+        flow: src/ui-cmp/maestro/ios-menus.yaml
+        options:
+          platform: ios
+          timeout: 900
+  - id: gate-android-full
+    reqs: [REQ-SCR-01, REQ-SCR-02, REQ-SCR-03, REQ-SCR-04, REQ-SCR-05, REQ-SCR-06, REQ-SCR-07, REQ-SCR-08, REQ-UI-04, REQ-UI-05, REQ-UI-06]
+    required: [emulator]
+    platforms:
+      android-emu:
+        surface: emulator
+        driver: maestro-gateway
+        layer: emulator
+        flow: src/ui-cmp/maestro/full.yaml
+        options:
+          platform: android
+          timeout: 900
+  - id: gate-android-order
+    reqs: [REQ-SCR-01, REQ-SCR-05]
+    required: [emulator]
+    platforms:
+      android-emu:
+        surface: emulator
+        driver: maestro-gateway
+        layer: emulator
+        flow: src/ui-cmp/maestro/menus.yaml
+        options:
+          platform: android
+          timeout: 900

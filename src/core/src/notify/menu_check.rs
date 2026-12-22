@@ -173,6 +173,7 @@ mod tests {
     }
 
     #[tokio::test]
+    /// @req REQ-NTF-13
     async fn no_credentials_returns_no_credentials() {
         let t = Arc::new(CapturingTransport::new());
         let g = GourmetApi::new(t.clone());
@@ -183,6 +184,7 @@ mod tests {
     }
 
     #[tokio::test]
+    /// @req REQ-NTF-13
     async fn demo_credentials_skipped_without_network() {
         let t = Arc::new(CapturingTransport::new());
         let g = GourmetApi::new(t.clone());
@@ -200,6 +202,7 @@ mod tests {
     }
 
     #[tokio::test]
+    /// @req REQ-NTF-08
     async fn first_run_detects_and_fires_then_second_run_resets_latch() {
         let t = Arc::new(CapturingTransport::new());
         let g = GourmetApi::new(t.clone());
