@@ -57,8 +57,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: dev.radaiko.gourmetclient
         PRODUCT_NAME: SnackPilot
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "2.2.1"
-        CURRENT_PROJECT_VERSION: "46"
+        MARKETING_VERSION: "2.3.0"
+        CURRENT_PROJECT_VERSION: "47"
         # Automatic signing, so the archive is signed here instead of needing an Organizer click:
         # Xcode picks the team profile for a device build and regenerates it at export.
         CODE_SIGN_STYLE: Automatic
