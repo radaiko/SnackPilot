@@ -7,7 +7,7 @@ source "$(dirname "$0")/lib.sh"
 require_tool rsync
 
 SRC="${SNACKPILOT_MAC_SRC:-$REPO_ROOT}"
-DEST="${SNACKPILOT_MAC_DEST:-mac:~/vm-sync/SnackPilot-gpui/}"
+DEST="${SNACKPILOT_MAC_DEST:-mac:~/vm-sync/SnackPilot-cmp/}"
 
 dry=0
 case "${1:-}" in
@@ -21,7 +21,7 @@ dest_path="${DEST#*:}"          # strip "host:" if present
 dest_path="${dest_path%/}"      # strip a trailing slash
 case "$dest_path" in
   ~/vm-sync/SnackPilot|*/vm-sync/SnackPilot)
-    die "refusing to sync to '$DEST': ~/vm-sync/SnackPilot is the mutagen-managed copy — use a distinct directory (default: ~/vm-sync/SnackPilot-gpui/)" ;;
+    die "refusing to sync to '$DEST': ~/vm-sync/SnackPilot is the mutagen-managed copy — use a distinct directory (default: ~/vm-sync/SnackPilot-cmp/)" ;;
 esac
 
 # Excluded paths are also protected from --delete: rsync never removes excluded files
@@ -30,7 +30,9 @@ esac
 # openrsync (protocol 29) accepts the rules.
 PROTECTED=(.git target build DerivedData dist '*.xcodeproj' .gradle node_modules \
   src/ui/android/app/src/main/jniLibs tools/devops/.build-number .ship-history \
-  src/ui/android/keystore.properties 'src/ui/android/*.jks' 'src/ui/android/app/*.jks')
+  src/ui/android/keystore.properties 'src/ui/android/*.jks' 'src/ui/android/app/*.jks' \
+  'src/ui-cmp/*.jks' src/ui-cmp/keystore.properties src/ui-cmp/bridge/target-mac \
+  src/ui-cmp/shared/src/nativeInterop)
 filters=()
 for p in "${PROTECTED[@]}"; do filters+=(--exclude="$p"); done
 

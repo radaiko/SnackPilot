@@ -4,13 +4,13 @@ DEVOPS := tools/devops
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor clean check lint test test-lib spec-lint ui-check mac-sync ios-run ios-archive android-run android-keystore package-macos package-macos-unsigned ship
+.PHONY: help doctor clean check lint test test-lib spec-lint ui-check cmp-check mac-sync ios-run ios-archive android-run android-keystore android-upload package-macos package-macos-unsigned ship
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN{FS=":.*?## "} {printf "  \033[1m%-18s\033[0m %s\n", $$1, $$2}'
 
-check: lint test test-lib spec-lint ui-check ## Everything CI runs (fmt, clippy, core tests, shell helpers, spec validation, ui model)
+check: lint test test-lib spec-lint ui-check cmp-check ## Local mirror of CI: fmt, clippy, core tests, shell helpers, spec validation, model, bridge
 
 lint: ## Rust formatting and lints
 	cd src/core && cargo fmt --all --check
@@ -27,20 +27,27 @@ test-lib: ## Unit tests for the devops shell helpers
 spec-lint: ## OpenSpec validation
 	OPENSPEC_TELEMETRY=0 openspec validate --all --strict --no-interactive
 
-# The gpui app crate needs system graphics libraries and only builds for mobile/desktop
-# targets (design Risks), so clippy and tests here cover the model crate only.
-ui-check: ## UI workspace fmt, model lints and tests
+# The gpui app crate (desktop, parked; see archive/v2-gpui) needs system graphics libraries
+# and only builds for macOS, so clippy and tests here cover the model crate only.
+ui-check: ## Shared model crate fmt, lints and tests (the Compose UI's rules layer)
 	cd src/ui && cargo fmt --all --check
 	cd src/ui && cargo clippy -p snackpilot-model --all-targets -- -D warnings
 	cd src/ui && cargo test -p snackpilot-model
+
+# The Compose shells (src/ui-cmp/{androidApp,iosApp}) cannot be built on this VM; the
+# gateway/MCP builds cover them. The bridge is the Rust<->Kotlin seam both shells call.
+cmp-check: ## CMP bridge crate fmt, lints and tests
+	cd src/ui-cmp/bridge && cargo fmt --check
+	cd src/ui-cmp/bridge && cargo clippy --locked --all-targets -- -D warnings
+	cd src/ui-cmp/bridge && cargo test --locked --all-targets
 
 doctor: ## Check that required build tools are installed
 	@bash $(DEVOPS)/doctor.sh
 
 clean: ## Remove dist/ and generated build artifacts
-	@rm -rf dist src/ui/ios/build src/ui/android/app/build && echo "cleaned dist/ + build outputs"
+	@rm -rf dist src/ui-cmp/iosApp/build src/ui-cmp/androidApp/build src/ui-cmp/shared/build && echo "cleaned dist/ + build outputs"
 
-mac-sync: ## Rsync this worktree to the Mac (~/vm-sync/SnackPilot-gpui) for Mac-side builds
+mac-sync: ## Rsync this worktree to the Mac (~/vm-sync/SnackPilot-cmp) for Mac-side builds
 	@bash $(DEVOPS)/sync-mac.sh
 
 ios-run: ## Build + install + launch on an iOS simulator (DEVICE= to override)

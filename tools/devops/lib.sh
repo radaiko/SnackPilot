@@ -119,7 +119,7 @@ detect_ios_team() {
 next_build_number() {
   local f="$REPO_ROOT/tools/devops/.build-number" n=0 m=0
   [[ -f "$f" ]] && n="$(cat "$f")"
-  m="$(grep -m1 'CURRENT_PROJECT_VERSION:' "$REPO_ROOT/src/ui/ios/project.yml" | sed -E 's/.*"([0-9]+)".*/\1/')"
+  m="$(grep -m1 'CURRENT_PROJECT_VERSION:' "$REPO_ROOT/src/ui-cmp/iosApp/project.yml" | sed -E 's/.*"([0-9]+)".*/\1/')"
   [[ "${m:-0}" -gt "$n" ]] && n="$m"
   n=$((n + 1))
   echo "$n" > "$f"
@@ -137,15 +137,14 @@ build_ios_archive() {
   local team; team="${IOS_TEAM:-$(detect_ios_team)}"
   [[ -n "$team" ]] || die "no Apple team in keychain — set IOS_TEAM=<teamid> (see: security find-identity -v -p codesigning)"
   # >&2: this function is called via $(...) to capture the archive path, so the bootstrap's stdout
-  # (now that a version bump makes the core stale) must NOT leak into that capture.
-  bootstrap_if_stale src/ui/ios/bootstrap.sh "$REPO_ROOT/src/ui/ios/.bootstrap-stamp" >&2
-  # Always regenerate the Xcode project so project.yml changes (esp. MARKETING_VERSION on a ship)
-  # land in the build — bootstrap_if_stale skips xcodegen entirely when the core is unchanged.
-  ( cd "$REPO_ROOT/src/ui/ios" && xcodegen generate >&2 )
+  # must NOT leak into that capture. The Compose host's bootstrap builds the device Rust archive,
+  # links the Kotlin/Native framework and regenerates the Xcode project from project.yml.
+  info "iOS: bootstrapping the Compose host (device release archive, framework, xcodegen)" >&2
+  ( cd "$REPO_ROOT/src/ui-cmp/iosApp" && RUST_IOS_TARGETS=aarch64-apple-ios RUST_IOS_PROFILE=release bash ./bootstrap.sh >&2 )
   mkdir -p "$archdir"
   local archive="$archdir/SnackPilot $(date +%H.%M) build-$buildno.xcarchive"
   info "iOS: archiving build $buildno (team $team)"
-  xcodebuild -project "$REPO_ROOT/src/ui/ios/SnackPilot.xcodeproj" -scheme SnackPilot \
+  xcodebuild -project "$REPO_ROOT/src/ui-cmp/iosApp/SnackPilot.xcodeproj" -scheme SnackPilot \
     -sdk iphoneos -destination "generic/platform=iOS" \
     -archivePath "$archive" -allowProvisioningUpdates \
     DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$buildno" archive >&2

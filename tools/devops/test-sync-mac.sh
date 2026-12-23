@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Unit tests for sync-mac.sh: exclusion/protection plan and the SnackPilot refusal,
 # all against a local temp tree — never contacts the Mac. Run: bash tools/devops/test-sync-mac.sh
-# @req REQ-UI-01 (Mac sync enabler for the gpui-kit UI rewrite)
+# (devops helper; originally @req REQ-UI-01 for the gpui Mac sync)
 set -uo pipefail
 dir="$(cd "$(dirname "$0")" && pwd)"
 
@@ -34,9 +34,9 @@ assert '[ "$rc" -ne 0 ]' 'refuses mac:~/vm-sync/SnackPilot/ (trailing slash)'
 out="$(SNACKPILOT_MAC_DEST='/Users/radaiko/vm-sync/SnackPilot' bash "$dir/sync-mac.sh" --dry-run 2>&1)" && rc=0 || rc=$?
 assert '[ "$rc" -ne 0 ]' 'refuses absolute .../vm-sync/SnackPilot'
 
-# The gpui default suffix is accepted (checked without rsyncing: refusal passes, then dry-run runs).
-out="$(SNACKPILOT_MAC_SRC="$src" SNACKPILOT_MAC_DEST="$dest/../SnackPilot-gpui" bash "$dir/sync-mac.sh" --dry-run 2>&1)" && rc=0 || rc=$?
-assert '[ "$rc" -eq 0 ]' 'a SnackPilot-gpui dest is not refused'
+# The CMP default suffix is accepted (checked without rsyncing: refusal passes, then dry-run runs).
+out="$(SNACKPILOT_MAC_SRC="$src" SNACKPILOT_MAC_DEST="$dest/../SnackPilot-cmp" bash "$dir/sync-mac.sh" --dry-run 2>&1)" && rc=0 || rc=$?
+assert '[ "$rc" -eq 0 ]' 'a SnackPilot-cmp dest is not refused'
 
 echo
 [[ $fails -eq 0 ]] && { echo "all sync-mac tests passed"; exit 0; } || { echo "$fails sync-mac test(s) failed"; exit 1; }

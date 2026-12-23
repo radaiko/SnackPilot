@@ -26,10 +26,6 @@ if [[ -z "${ANDROID_AVD:-}" ]]; then
   [[ -n "$ANDROID_AVD" ]] || die "no AVD found — create one with avdmanager, or set ANDROID_AVD"
 fi
 
-# newest .so is the freshness marker for the Android bindings
-so_marker="$(ls -t src/ui/android/app/src/main/jniLibs/*/libsnackpilot_app.so 2>/dev/null | head -1 || true)"
-bootstrap_if_stale tools/devops/ui-android-build.sh "${so_marker:-/nonexistent}"
-
 # Ensure a device/emulator is connected; else start the default AVD.
 if [[ -z "$(adb devices | awk 'NR>1 && $2=="device"{print $1}')" ]]; then
   require_tool emulator "install the Android emulator package"
@@ -46,9 +42,10 @@ if [[ -z "$(adb devices | awk 'NR>1 && $2=="device"{print $1}')" ]]; then
 fi
 ok "device ready: $(adb devices | awk 'NR>1 && $2=="device"{print $1; exit}')"
 
-info "building (assembleDebug)"
-( cd src/ui/android && ./gradlew :app:assembleDebug )
-apk="$(ls -t src/ui/android/app/build/outputs/apk/debug/*.apk | head -1)"
+# The Compose Gradle build links the bridge itself (buildBridgeDebug via cargo-ndk).
+info "building (:androidApp:assembleDebug)"
+( cd src/ui-cmp && ./gradlew :androidApp:assembleDebug )
+apk="$(ls -t src/ui-cmp/androidApp/build/outputs/apk/debug/*.apk | head -1)"
 
 # `gradlew installDebug` uses ddmlib, whose 5 s shell timeout a software-emulated
 # guest blows through (ShellCommandUnresponsiveException); adb install with no
