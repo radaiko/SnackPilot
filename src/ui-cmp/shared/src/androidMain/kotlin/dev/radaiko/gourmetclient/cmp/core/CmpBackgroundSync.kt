@@ -23,7 +23,6 @@ import java.util.concurrent.TimeUnit
 object CmpBackgroundSync {
     private const val PERIODIC = "snackpilot-background-sync"
     private const val ONCE = "snackpilot-background-sync-once"
-    private const val TAG = "SnackpilotBackgroundSync"
 
     // Same directory the gpui app and v1 used, so the upgrade keeps session and caches.
     fun storageDir(context: Context): String =
@@ -77,7 +76,7 @@ class CmpBackgroundSyncWorker(context: Context, params: WorkerParameters) :
         CmpBackgroundSync.tick(applicationContext)
         Result.success()
     } catch (e: Throwable) {
-        Log.w(TAG, "background tick failed", e)
+        Log.w("SnackpilotBackgroundSync", "background tick failed", e)
         Result.failure()
     }
 }
