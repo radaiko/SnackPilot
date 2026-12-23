@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
 
         forwardNotificationScreen(intent)
 
-        val storage = File(filesDir, "cmp").apply { mkdirs() }.absolutePath
+        val storage = File(filesDir, "snackpilot").apply { mkdirs() }.absolutePath
         val bridge = createAndroidBridge(storage, this)
 
         setContent {
@@ -73,6 +73,16 @@ class MainActivity : ComponentActivity() {
             bridgeSetPendingScreen(screen)
             intent?.removeExtra("snackpilot.screen")
         }
+    }
+
+    // API < 34 delivers the result through the three-argument method.
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        AndroidHostPlatform.PermissionRequest.resolve(requestCode, grantResults)
     }
 
     override fun onRequestPermissionsResult(

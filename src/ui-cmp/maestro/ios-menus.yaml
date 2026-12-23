@@ -1,4 +1,4 @@
-appId: dev.radaiko.gourmetclient.cmp
+appId: dev.radaiko.gourmetclient
 ---
 # The port's iOS gate, from a cold start: the Kantine login form, the demo credentials that v1
 # uses for App Store review (zero network), then the menus screen the login unlocks.

@@ -45,8 +45,11 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * The Android shell's host services (`HostPlatform`):
  *
- * - Credentials (REQ-PLT-01) use AES-GCM with a non-exportable Android Keystore key; only
- *   ciphertext (`iv || crypt`) reaches SharedPreferences. Same four slot names as shipping.
+ * - Credentials (REQ-PLT-01) reproduce the v1/Expo `SecureStore` on-disk format exactly: the
+ *   `SecureStore` SharedPreferences file with `key_v1-<slot>` entries holding an AES-256-GCM JSON
+ *   envelope, keyed by the AndroidKeyStore alias `AES/GCM/NoPadding:key_v1:keystoreUnauthenticated`.
+ *   Because the app ships under the same package and signature, an in-place update reads the
+ *   credentials v1 and the gpui app left behind.
  * - Notifications (05-platform-services §3, §5.3) mirror the shipping channel ids, names,
  *   importance and vibration, the doze-safe alarm choice and the POST_NOTIFICATIONS gate. The
  *   wire form matches the shipping Rust bridge: kind 0 FireNow, 1 ScheduleAt, 2 CancelPending.
@@ -61,23 +64,22 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
     @Volatile
     private var geofenceActive = false
 
+    // `createIfNeeded` before the channel existed is API 26+; minSdk is 29, so no guard.
     init {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_ORDER_REMINDERS,
-                    CHANNEL_ORDER_REMINDERS_NAME,
-                    NotificationManager.IMPORTANCE_HIGH,
-                ).apply { vibrationPattern = longArrayOf(0, 250, 250, 250) }
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ORDER_REMINDERS,
+                CHANNEL_ORDER_REMINDERS_NAME,
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply { vibrationPattern = longArrayOf(0, 250, 250, 250) }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_MENU_UPDATES,
+                CHANNEL_MENU_UPDATES_NAME,
+                NotificationManager.IMPORTANCE_DEFAULT,
             )
-            manager.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_MENU_UPDATES,
-                    CHANNEL_MENU_UPDATES_NAME,
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                )
-            )
-        }
+        )
     }
 
     // ---- credentials ----
@@ -94,29 +96,48 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
+                .setUserAuthenticationRequired(false)
                 .build()
         )
         return gen.generateKey()
     }
 
+    private fun entryKey(key: String) = "$KEYSTORE_SUFFIX_ALIAS-$key"
+
     override fun getCredential(key: String): String? {
-        val blob = prefs.getString(key, null) ?: return null
-        val bytes = Base64.decode(blob, Base64.NO_WRAP)
-        if (bytes.size <= IV_BYTES) return null
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-        return String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
+        val raw = prefs.getString(entryKey(key), null) ?: return null
+        return try {
+            val json = JSONObject(raw)
+            val ct = Base64.decode(json.getString("ct"), Base64.NO_WRAP)
+            val iv = Base64.decode(json.getString("iv"), Base64.NO_WRAP)
+            val tlen = json.optInt("tlen", 128)
+            if (tlen < 96) return null // v1's reject rule
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(tlen, iv))
+            String(cipher.doFinal(ct), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override fun saveCredential(key: String, value: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val crypt = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(key, Base64.encodeToString(cipher.iv + crypt, Base64.NO_WRAP)).commit()
+        val ct = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val json = JSONObject().apply {
+            put("ct", Base64.encodeToString(ct, Base64.NO_WRAP))
+            put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            put("tlen", 128)
+            put("scheme", "aes")
+            put("usesKeystoreSuffix", true)
+            put("keystoreAlias", KEYSTORE_SUFFIX_ALIAS)
+            put("requireAuthentication", false)
+        }
+        prefs.edit().putString(entryKey(key), json.toString()).apply()
     }
 
     override fun clearCredential(key: String) {
-        prefs.edit().remove(key).commit()
+        prefs.edit().remove(entryKey(key)).apply()
     }
 
     // ---- location and geofence (REQ-PLT-03, REQ-PLT-04) ----
@@ -379,12 +400,13 @@ class AndroidHostPlatform(context: Context, private val activity: Activity? = nu
     }
 
     private companion object {
-        const val PREFS = "snackpilot_cmp_credentials"
+        const val PREFS = "SecureStore"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val ALIAS = "snackpilot_cmp_credentials_key"
+        // Expo SecureStore's two aliases: the envelope's `keystoreAlias` / entry-key prefix, and
+        // the AndroidKeyStore entry that actually holds the AES key.
+        const val KEYSTORE_SUFFIX_ALIAS = "key_v1"
+        const val ALIAS = "AES/GCM/NoPadding:key_v1:keystoreUnauthenticated"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val IV_BYTES = 12
-        const val TAG_BITS = 128
         const val GEOFENCE_ID = "company"
         const val GEOFENCE_RADIUS_M = 500f
     }
@@ -426,7 +448,10 @@ internal fun deliver(
     if (!notificationsAllowed(context)) return
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val channel = channelId ?: CHANNEL_MENU_UPDATES
-    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()
+    // The tap target is the launcher entry, with the screen the reminder is about; under
+    // launchMode=singleTask the activity receives it through onNewIntent. No launcher intent
+    // means no tap target, so drop the notification instead of posting a dead one.
+    val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     if (!screen.isNullOrEmpty()) launch.putExtra("snackpilot.screen", screen)
     val pending = PendingIntent.getActivity(
@@ -435,13 +460,7 @@ internal fun deliver(
         launch,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        Builder(context, channel)
-    } else {
-        @Suppress("DEPRECATION")
-        Builder(context).setPriority(NotificationManager.IMPORTANCE_HIGH)
-    }
-    val notification = builder
+    val notification = Builder(context, channel)
         .setSmallIcon(android.R.drawable.ic_dialog_info)
         .setContentTitle(title)
         .setContentText(body)

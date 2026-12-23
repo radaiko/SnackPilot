@@ -8,6 +8,11 @@ plugins {
     id("org.jetbrains.compose")
 }
 
+// Which Rust bridge archive the Kotlin/Native framework links: the simulator build uses the debug
+// archive; a device release build is started with -PsnackpilotRustProfile=release.
+val rustProfile: String =
+    if ((findProperty("snackpilotRustProfile") as String?) == "release") "release" else "debug"
+
 kotlin {
     jvm("desktop")
 
@@ -23,7 +28,7 @@ kotlin {
                 "iosSimulatorArm64" -> "aarch64-apple-ios-sim"
                 else -> "aarch64-apple-ios"
             }
-            val archive = rootProject.file("bridge/target-mac/$rustTriple/debug/libsnackpilot_cmp_bridge.a")
+            val archive = rootProject.file("bridge/target-mac/$rustTriple/$rustProfile/libsnackpilot_cmp_bridge.a")
             if (archive.isFile) {
                 // Name the archive itself: a bare -L/-l pair is silently dropped by some
                 // Kotlin/Native framework links, which leaves the Rust symbols undefined.
@@ -38,7 +43,7 @@ kotlin {
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }
-        minSdk = 24
+        minSdk = 29
     }
 
     // The Apple side talks to the Rust core through its generated C header. Those files only

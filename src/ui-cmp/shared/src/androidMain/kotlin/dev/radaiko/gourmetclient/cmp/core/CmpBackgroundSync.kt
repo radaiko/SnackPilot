@@ -21,12 +21,13 @@ import java.util.concurrent.TimeUnit
  * geofence broadcast that starts a fresh process, where the activity's bridge does not exist.
  */
 object CmpBackgroundSync {
-    private const val PERIODIC = "snackpilot-cmp-background-sync"
-    private const val ONCE = "snackpilot-cmp-background-sync-once"
-    private const val TAG = "CmpBackgroundSync"
+    private const val PERIODIC = "snackpilot-background-sync"
+    private const val ONCE = "snackpilot-background-sync-once"
+    private const val TAG = "SnackpilotBackgroundSync"
 
+    // Same directory the gpui app and v1 used, so the upgrade keeps session and caches.
     fun storageDir(context: Context): String =
-        File(context.filesDir, "cmp").apply { mkdirs() }.absolutePath
+        File(context.filesDir, "snackpilot").apply { mkdirs() }.absolutePath
 
     private fun headlessBridge(context: Context): Bridge =
         Bridge.newWithCredentials(
@@ -76,7 +77,7 @@ class CmpBackgroundSyncWorker(context: Context, params: WorkerParameters) :
         CmpBackgroundSync.tick(applicationContext)
         Result.success()
     } catch (e: Throwable) {
-        Log.w("CmpBackgroundSync", "background tick failed", e)
+        Log.w(TAG, "background tick failed", e)
         Result.failure()
     }
 }

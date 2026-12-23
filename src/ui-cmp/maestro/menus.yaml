@@ -3,7 +3,7 @@
 #
 # The flow picks a *future* Monday — today is past the 09:00 cutoff, and the core rightly refuses
 # to order for it.
-appId: dev.radaiko.gourmetclient.cmp
+appId: dev.radaiko.gourmetclient
 ---
 - launchApp:
     clearState: true
