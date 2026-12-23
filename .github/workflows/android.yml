@@ -1,21 +1,22 @@
 name: android
 
-# Builds the Rust core for Android and the debug app, then lints it.
-# Release signing lives in android-publish.yml (tag-driven).
+# Builds the Compose Android app (src/ui-cmp) — the Rust bridge is cross-compiled by cargo-ndk
+# inside Gradle (buildBridgeDebug, hooked to preDebugBuild) — then lints it. Release signing
+# lives in android-publish.yml (tag-driven). Matches the shipping app's job shape.
 
 on:
   push:
     branches: [main]
-    paths: ["src/core/**", "src/ui/**", ".github/workflows/android.yml"]
+    paths: ["src/core/**", "src/ui/model/**", "src/ui-cmp/**", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["src/core/**", "src/ui/**", ".github/workflows/android.yml"]
+    paths: ["src/core/**", "src/ui/model/**", "src/ui-cmp/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push replaces the run in flight: this is the longest job (a full Rust
-# NDK build plus Gradle), and a superseded run only wastes runner time.
+# A newer push replaces the run in flight: this is the longest job (a full Rust NDK build plus
+# Gradle), and a superseded run only wastes runner time.
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -50,34 +51,38 @@ jobs:
             ~/.cargo/git
             ~/.cargo/bin
             ~/.gradle/caches
-            ~/.gradle/wrapper
             src/core/target
-            src/ui/target
-          key: android-${{ hashFiles('src/core/Cargo.lock', 'src/ui/Cargo.lock', 'src/ui/android/gradle/**', 'src/ui/android/**/*.gradle.kts') }}
+            src/ui-cmp/bridge/target
+          key: android-${{ hashFiles('src/core/Cargo.lock', 'src/ui-cmp/bridge/Cargo.lock', 'src/ui-cmp/**/*.gradle.kts', 'src/ui-cmp/gradle/wrapper/gradle-wrapper.properties', 'src/ui-cmp/gradle.properties') }}
 
-      - name: Install the Android NDK and cargo-ndk
+      - name: Install the Android NDK, platform and cargo-ndk
         run: |
           set -euo pipefail
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          # compileSdk 37 (minor 2) and build-tools 37.0.0 are newer than the runner image's
+          # preinstalled SDK, so install what the build asks for. The platform-package name for
+          # the minor release has changed once, so try both spellings and let the settings
+          # include-check (platforms/android-37*) decide.
+          for pkg in "platforms;android-37.2" "platforms;android-37" "build-tools;37.0.0"; do
+            yes | "$sdkmanager" --install "$pkg" >/dev/null 2>&1 || true
+          done
+          ls "${ANDROID_HOME}/platforms" | grep -q '^android-37' \
+            || { echo "no android-37 platform installed (compileSdk 37.2)" >&2; exit 1; }
           ndk="${ANDROID_HOME}/ndk/${NDK_VERSION}"
           if [ ! -d "$ndk" ]; then
-            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" >/dev/null || true
+            yes | "$sdkmanager" --install "ndk;${NDK_VERSION}" >/dev/null || true
           fi
           [ -d "$ndk" ] || { echo "NDK ${NDK_VERSION} is not installed under ${ANDROID_HOME}/ndk" >&2; exit 1; }
           echo "ANDROID_NDK_HOME=${ndk}" >> "$GITHUB_ENV"
           command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
 
-      - name: Build the Rust app for the Android targets
-        run: tools/devops/ui-android-build.sh
+      - name: Build the debug app (Rust bridge + APK)
+        run: ./gradlew :androidApp:assembleDebug --no-daemon
+        working-directory: src/ui-cmp
 
-      - name: Build the debug app
-        run: ./gradlew :app:assembleDebug --no-daemon
-        working-directory: src/ui/android
-
-      # Lint is a real gate: it reports 0 errors and 22 warnings, and a new
-      # error fails the job. The report is uploaded either way.
       - name: Lint
-        run: ./gradlew :app:lintDebug --no-daemon
-        working-directory: src/ui/android
+        run: ./gradlew :androidApp:lintDebug --no-daemon
+        working-directory: src/ui-cmp
 
       - name: Upload APK and lint report
         if: always()
@@ -85,5 +90,5 @@ jobs:
         with:
           name: android-debug
           path: |
-            src/ui/android/app/build/outputs/apk/debug/*.apk
-            src/ui/android/app/build/reports/lint-results-debug.html
+            src/ui-cmp/androidApp/build/outputs/apk/debug/*.apk
+            src/ui-cmp/androidApp/build/reports/lint-results-debug.html

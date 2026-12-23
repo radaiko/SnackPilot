@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version X.Y.Z (must match src/ui/ios/project.yml)"
+        description: "Release version X.Y.Z (must match src/ui-cmp/iosApp/project.yml)"
         required: true
 
 permissions:
@@ -39,6 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
       - id: version
         env:
           REF_NAME: ${{ github.ref_name }}
@@ -53,12 +60,12 @@ jobs:
             esac
           fi
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "invalid version '$version'" >&2; exit 1; }
-          expected="$(awk '$1 == "MARKETING_VERSION:" { gsub(/"/, "", $2); print $2; exit }' src/ui/ios/project.yml)"
+          expected="$(awk '$1 == "MARKETING_VERSION:" { gsub(/"/, "", $2); print $2; exit }' src/ui-cmp/iosApp/project.yml)"
           [ "$version" = "$expected" ] || {
             echo "tag/input version $version does not match project.yml MARKETING_VERSION $expected" >&2
             exit 1
           }
-          build="$(awk '$1 == "CURRENT_PROJECT_VERSION:" { gsub(/"/, "", $2); print $2; exit }' src/ui/ios/project.yml)"
+          build="$(awk '$1 == "CURRENT_PROJECT_VERSION:" { gsub(/"/, "", $2); print $2; exit }' src/ui-cmp/iosApp/project.yml)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "archiving $version ($build)"
@@ -92,14 +99,17 @@ jobs:
       - name: Install xcodegen
         run: command -v xcodegen >/dev/null || brew install xcodegen
 
-      - name: Cache cargo
+      - name: Cache cargo, Gradle and Kotlin/Native
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            src/ui/target
-          key: ${{ runner.os }}-cargo-ios-publish-${{ hashFiles('src/ui/Cargo.lock') }}
+            ~/.gradle/caches
+            ~/.konan
+            src/core/target
+            src/ui-cmp/bridge/target-mac
+          key: ${{ runner.os }}-cargo-ios-publish-${{ hashFiles('src/core/Cargo.lock', 'src/ui-cmp/bridge/Cargo.lock') }}
 
       # A throwaway keychain, like ci-signing.sh does for the macOS release: the
       # identity never stays on the runner past the job.
@@ -176,15 +186,15 @@ jobs:
             "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
           echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
 
-      - name: Build the Rust core for the device
-        working-directory: src/ui/ios
+      - name: Build the bridge, the framework and the Xcode project
+        working-directory: src/ui-cmp/iosApp
         env:
           RUST_IOS_TARGETS: aarch64-apple-ios
           RUST_IOS_PROFILE: release
-        run: ./bootstrap.sh
+        run: bash ./bootstrap.sh
 
       - name: Archive
-        working-directory: src/ui/ios
+        working-directory: src/ui-cmp/iosApp
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -204,7 +214,7 @@ jobs:
             archive
 
       - name: Export the ipa
-        working-directory: src/ui/ios
+        working-directory: src/ui-cmp/iosApp
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |

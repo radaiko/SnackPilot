@@ -53,24 +53,29 @@ jobs:
             ~/.cargo/git
             ~/.cargo/bin
             ~/.gradle/caches
-            ~/.gradle/wrapper
             src/core/target
-            src/ui/target
-          key: android-publish-${{ hashFiles('src/core/Cargo.lock', 'src/ui/Cargo.lock', 'src/ui/android/gradle/**', 'src/ui/android/**/*.gradle.kts') }}
+            src/ui-cmp/bridge/target
+          key: android-publish-${{ hashFiles('src/core/Cargo.lock', 'src/ui-cmp/bridge/Cargo.lock', 'src/ui-cmp/**/*.gradle.kts', 'src/ui-cmp/gradle/wrapper/gradle-wrapper.properties', 'src/ui-cmp/gradle.properties') }}
 
-      - name: Install the Android NDK and cargo-ndk
+      - name: Install the Android NDK, platform and cargo-ndk
         run: |
           set -euo pipefail
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          for pkg in "platforms;android-37.2" "platforms;android-37" "build-tools;37.0.0"; do
+            yes | "$sdkmanager" --install "$pkg" >/dev/null 2>&1 || true
+          done
+          ls "${ANDROID_HOME}/platforms" | grep -q '^android-37' \
+            || { echo "no android-37 platform installed (compileSdk 37.2)" >&2; exit 1; }
           ndk="${ANDROID_HOME}/ndk/${NDK_VERSION}"
           if [ ! -d "$ndk" ]; then
-            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" >/dev/null || true
+            yes | "$sdkmanager" --install "ndk;${NDK_VERSION}" >/dev/null || true
           fi
           [ -d "$ndk" ] || { echo "NDK ${NDK_VERSION} is not installed under ${ANDROID_HOME}/ndk" >&2; exit 1; }
           echo "ANDROID_NDK_HOME=${ndk}" >> "$GITHUB_ENV"
           command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked
 
-      # Gradle looks for keystore.properties in src/ui/android and resolves storeFile
-      # against the app module, so the key belongs in src/ui/android/app.
+      # The CMP Gradle build resolves keystore.properties and storeFile against src/ui-cmp
+      # (the root project), so key material goes there — never inside the app module.
       - name: Restore the upload keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_B64 }}
@@ -80,21 +85,18 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$KEYSTORE_B64" ] || { echo "no keystore secret — refusing an unsigned release"; exit 1; }
-          printf '%s' "$KEYSTORE_B64" | openssl base64 -d -A > src/ui/android/app/upload-keystore.jks
+          printf '%s' "$KEYSTORE_B64" | openssl base64 -d -A > src/ui-cmp/upload-keystore.jks
           printf 'storeFile=upload-keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
-            "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > src/ui/android/keystore.properties
-          chmod 600 src/ui/android/app/upload-keystore.jks src/ui/android/keystore.properties
+            "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > src/ui-cmp/keystore.properties
+          chmod 600 src/ui-cmp/upload-keystore.jks src/ui-cmp/keystore.properties
 
-      - name: Build the Rust core for the Android targets
-        run: tools/devops/ui-android-build.sh --release
-
-      - name: Build the release bundle
-        run: ./gradlew :app:bundleRelease --no-daemon
-        working-directory: src/ui/android
+      - name: Build the release bundle (Rust bridge + AAB)
+        run: ./gradlew :androidApp:bundleRelease --no-daemon
+        working-directory: src/ui-cmp
 
       - name: Show what is about to be published
         run: |
-          AAB=src/ui/android/app/build/outputs/bundle/release/app-release.aab
+          AAB=src/ui-cmp/androidApp/build/outputs/bundle/release/androidApp-release.aab
           ls -l "$AAB"
           unzip -l "$AAB" | grep -c 'META-INF/.*\.RSA' >/dev/null \
             || { echo "bundle is not signed — refusing to upload"; exit 1; }
@@ -110,16 +112,16 @@ jobs:
           printf '%s' "$PLAY_SA_B64" | openssl base64 -d -A > "$SA"
           chmod 600 "$SA"
           SNACKPILOT_PLAY_SA="$SA" tools/devops/play-upload.sh \
-            src/ui/android/app/build/outputs/bundle/release/app-release.aab alpha
+            src/ui-cmp/androidApp/build/outputs/bundle/release/androidApp-release.aab alpha
 
       - name: Keep the bundle and drop the key material
         if: always()
         run: |
-          rm -f src/ui/android/app/upload-keystore.jks src/ui/android/keystore.properties
+          rm -f src/ui-cmp/upload-keystore.jks src/ui-cmp/keystore.properties
 
       - name: Upload the bundle
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: src/ui/android/app/build/outputs/bundle/release/*.aab
+          path: src/ui-cmp/androidApp/build/outputs/bundle/release/*.aab
