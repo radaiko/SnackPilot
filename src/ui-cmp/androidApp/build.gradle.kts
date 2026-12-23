@@ -71,8 +71,8 @@ android {
         applicationId = "dev.radaiko.gourmetclient"
         minSdk = 29          // shipped v1 floor
         targetSdk = 36       // what the gpui app shipped with
-        versionCode = 47     // last shipped Play version; the release bump goes above it
-        versionName = "2.2.1"
+        versionCode = 48     // last shipped Play version was 47; the release bump goes above it
+        versionName = "2.3.0"
         buildConfigField("boolean", "SYNTHETIC_REMINDER_TEST", syntheticReminderTest.toString())
     }
 
