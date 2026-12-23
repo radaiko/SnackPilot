@@ -177,7 +177,8 @@ fn day_navigation_walks_and_clamps() {
 /// @req REQ-SCR-01
 fn toggle_tracks_pending_and_clear_pending_resets() {
     let (model, _fake) = demo_model();
-    let day = model.state().selected_day.unwrap();
+    let day = snapshot(&model).available_dates.last().cloned().unwrap();
+    model.select_day(&day);
     let item = item_in(&model, &day, MenuCategory::Menu1);
 
     model.toggle(&item);
@@ -390,11 +391,8 @@ fn progress_labels_are_the_pinned_german_strings() {
 /// @req REQ-SCR-01
 fn preview_and_pending_are_separate_sets() {
     let (model, _fake) = demo_model();
-    let day = model
-        .state()
-        .selected_day
-        .clone()
-        .expect("demo day selected");
+    let day = snapshot(&model).available_dates.last().cloned().unwrap();
+    model.select_day(&day);
     let item = item_in(&model, &day, MenuCategory::Menu1);
     let key = menu_key(&item);
 

@@ -3,9 +3,10 @@
 Single `make` entrypoint at the repo root for the daily build/run loop and local releases.
 Run `make help` for the target list; `make doctor` to check prerequisites.
 
-## Build & run
-- `make ios-run` — build + install + launch on a simulator. `DEVICE=<udid>` or `IOS_SIM="<name>"` to pick one.
-- `make android-run` — build + install + launch on an emulator/device. `ANDROID_AVD="<name>"` to pick the AVD started when none is connected (otherwise the first AVD on the host is used).
+## Build & run (Compose port, `src/ui-cmp`)
+- `make ios-run` — run `src/ui-cmp/iosApp/bootstrap.sh` (Rust core, Kotlin/Native framework, `SnackPilot.xcodeproj`), then build + install + launch on a simulator. `DEVICE=<udid>` or `IOS_SIM="<name>"` to pick one.
+- `make android-run` — `./gradlew :androidApp:assembleDebug` in `src/ui-cmp` (the Gradle build links the bridge itself via cargo-ndk), install + launch on an emulator/device. `ANDROID_AVD="<name>"` to pick the AVD started when none is connected (otherwise the first AVD on the host is used).
+- The Compose hosts are the build targets; the gpui hosts in `src/ui/{ios,android}` are parked with the desktop target.
 
 ### Android emulator on this VM
 
@@ -17,24 +18,20 @@ things are required and are set by the script:
 - `ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL` is raised (default 30 min). The
   emulator's hang watchdog otherwise kills its own vCPUs after 15 s, which a
   slow software-emulated boot routinely exceeds.
-- `ANDROID_HOME=$HOME/android-sdk` and a **JDK** (not just a JRE): Temurin 17 in
-  `~/.local/jdk` is picked up automatically, or install `openjdk-17-jdk` and
-  export `JAVA_HOME`. The distro's `java-17-openjdk-amd64` here is JRE-only and
-  fails `:app:compileDebugJavaWithJavac` with "does not provide the required
-  capabilities: [JAVA_COMPILER]".
+- `ANDROID_HOME=$HOME/android-sdk` and a **JDK 21** (not just a JRE): installed
+  under `~/.local/jdk`, or install a JDK and export `JAVA_HOME`. The distro's
+  `java-17-openjdk-amd64` here is JRE-only and fails the Kotlin/Java compile with
+  "does not provide the required capabilities: [JAVA_COMPILER]".
 
 Expect a cold boot of ~5–6 minutes and an app start of ~40 s; the guest is slow
 enough that Android shows "… isn't responding" dialogs. `adb shell settings put
 global hide_error_dialogs 1` silences them, and the app itself renders correctly.
 
-Build the Rust library with `--release` for emulator runs
-(`bash tools/devops/ui-android-build.sh --release` before `assembleDebug`):
-the debug `.so` makes the guest unusably slow.
-
-Both rerun the platform `bootstrap.sh` only when `src/core/src` changed since the last binding build.
+The Compose Gradle build links the Rust bridge itself (`cargo-ndk`); there is no separate
+prebuilt-jniLibs step.
 
 ## Mac sync
-- `make mac-sync` — rsync the current worktree to `mac:~/vm-sync/SnackPilot-gpui/` so Mac-side builds run against this checkout. `--delete` keeps it clean, but `.git`, `target`, `build`, `DerivedData`, `*.xcodeproj`, `.gradle` and `node_modules` are excluded **and protected from deletion** (they are generated on the Mac). `tools/devops/sync-mac.sh --dry-run` prints the plan; `SNACKPILOT_MAC_SRC=` / `SNACKPILOT_MAC_DEST=` override source/destination (the tests use a temp dir). Syncing to `~/vm-sync/SnackPilot` (the mutagen-managed copy) is refused.
+- `make mac-sync` — rsync the current worktree to `mac:~/vm-sync/SnackPilot-cmp/` so Mac-side builds run against this checkout. `--delete` keeps it clean, but `.git`, `target`, `build`, `DerivedData`, `*.xcodeproj`, `.gradle` and `node_modules` are excluded **and protected from deletion** (they are generated on the Mac). `tools/devops/sync-mac.sh --dry-run` prints the plan; `SNACKPILOT_MAC_SRC=` / `SNACKPILOT_MAC_DEST=` override source/destination (the tests use a temp dir). Syncing to `~/vm-sync/SnackPilot` (the mutagen-managed copy) is refused.
 - Non-interactive ssh on the Mac has **no user PATH**: start every remote command with `export PATH=/opt/homebrew/bin:$HOME/.cargo/bin:$PATH`, e.g. `ssh mac 'export PATH=/opt/homebrew/bin:$HOME/.cargo/bin:$PATH; cargo --version'`.
 - `bash tools/devops/test-sync-mac.sh` — unit tests for the sync script (dry-run against a temp tree, no Mac contact).
 
@@ -42,17 +39,21 @@ Both rerun the platform `bootstrap.sh` only when `src/core/src` changed since th
 - `make package-macos` — build, sign, notarize, staple and verify the macOS
   release `SnackPilot.app` (see **macOS release** below). Mac host only.
 - `make ios-archive` — build a signed release archive, export `dist/SnackPilot-<version>.ipa` with App Store signing, and (with `ORGANIZER_OPEN=1`) also open **Xcode Organizer**. Upload the `.ipa` with `xcrun altool --upload-app -f dist/SnackPilot-<version>.ipa -t ios --apiKey <id> --apiIssuer <issuer>`, or drop it on Transporter; the build then lands in **TestFlight**. Build numbers auto-increment and never go below `project.yml`'s `CURRENT_PROJECT_VERSION`; `IOS_TEAM=<id>` overrides the team.
-- `make android-keystore` — one-time: generate the signed-release keystore. Back up `src/ui/android/app/snackpilot-release.jks` + `src/ui/android/keystore.properties`.
+- `make android-keystore` — one-time: generate the signed-release keystore. Back up `src/ui-cmp/snackpilot-release.jks` + `src/ui-cmp/keystore.properties`.
 - `make android-upload` — push an `.aab` to Google Play with the Play Developer API: `TRACK=alpha` by default, `AAB=dist/store/SnackPilot-X.Y.Z.aab` overrides the file, and the service-account key is read from `SNACKPILOT_PLAY_SA` (default `~/ci/play-sa.json`). The service account is `snackpilot-play@play-publish-487619.iam.gserviceaccount.com` (GCP project `play-publish`); in Play Console it holds **Release apps to testing tracks** for Snack Pilot only — no production, no admin, no account-wide rights. Promotion from `alpha` to production stays a manual Play Console step.
 - `.github/workflows/android-publish.yml` — the same build on an `android/v*` tag, uploading to `alpha`. Repository secrets: `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_B64`, `ANDROID_SIGNING_KEYSTORE_B64`, `ANDROID_SIGNING_KEYSTORE_PASSWORD`, `ANDROID_SIGNING_KEY_ALIAS`, `ANDROID_SIGNING_KEY_PASSWORD`. A GitHub secret stores the text verbatim, so pass base64 **text** for the two binary payloads (the workflow base64-decodes them once) and plain text for the passwords. `workflow_dispatch` with `dry_run` builds without publishing.
 - `make ship` — one command for the next release of both platforms. Prompts for a new semver
   (must be > the last) + platforms, bumps `Cargo.toml` / `project.yml` / `build.gradle.kts` + the
   shared build number (iOS `CURRENT_PROJECT_VERSION` / Android `versionCode`, auto-incrementing),
   then:
-  - **iOS** → archives a signed build and exports `dist/SnackPilot-X.Y.Z.ipa` (App Store
-    signing) — same path as `make ios-archive`; upload that `.ipa`.
-  - **Android** → signed `dist/SnackPilot-X.Y.Z.aab` + `.apk`, built from a **release**
-    Rust core (upload the AAB to Play).
+  - **iOS** → bootstraps `src/ui-cmp/iosApp` (device release Rust archive + framework),
+    archives a signed build and exports `dist/SnackPilot-X.Y.Z.ipa` (App Store signing) —
+    same path as `make ios-archive`; upload that `.ipa`.
+  - **Android** → signed `dist/SnackPilot-X.Y.Z.aab` + `.apk` from
+    `src/ui-cmp`'s `:androidApp:bundleRelease` (Gradle builds the bridge in release
+    mode itself; upload the AAB to Play).
+  - **Desktop** is parked: desktop is no longer offered by `make ship` (`archive/v2-gpui`
+    keeps the gpui desktop target and its `desktop.yml` pipeline).
   - Commits `Release vX.Y.Z (label)` and tags `ios/vX.Y.Z` / `android/vX.Y.Z` locally (no push —
     prints the push command).
   - `DRY_RUN=1 make ship` — validate + build to a temp dir, no git/file/counter changes, no Organizer.
@@ -63,7 +64,7 @@ Both rerun the platform `bootstrap.sh` only when `src/core/src` changed since th
 
 See `docs/superpowers/specs/2026-07-17-v2-local-devops-design.md` for the design and the Play upload-key continuity caveat.
 
-## macOS release
+## macOS release (desktop, parked)
 
 `make package-macos` is the macOS desktop release path (task 1.6). It runs only
 on the Mac host, produces the signed/stapled `SnackPilot.app` (no DMG and no
@@ -138,7 +139,7 @@ simulator-only `ios.yml` job stays as the per-PR check.
   (`betaGroups/<id>/relationships/builds`); that key must have the **App
   Manager** role, while the notarization key was created with **Developer**.
 
-## Desktop release pipeline (GitHub Actions)
+## Desktop release pipeline (GitHub Actions, parked)
 
 `.github/workflows/desktop.yml` builds the desktop app on GitHub Actions and
 publishes it as a GitHub Release. Trigger: the tag `desktop/vX.Y.Z` (created by

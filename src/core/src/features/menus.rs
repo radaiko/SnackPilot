@@ -18,7 +18,8 @@ const MENU_CACHE_VALIDITY_MS: i64 = 4 * 60 * 60 * 1000;
 /// Minimum "Aktualisiere…" banner visibility for the availability refresh (§3.3 step 5).
 const DEFAULT_MIN_REFRESH_MS: u64 = 800;
 /// Exact cutoff error (menus.md §6.2; v1 menuStore.ts:11).
-const ORDERING_CUTOFF_MESSAGE: &str = "Bestellung für heute geschlossen (Bestellschluss 9:00)";
+pub(crate) const ORDERING_CUTOFF_MESSAGE: &str =
+    "Bestellung für heute geschlossen (Bestellschluss 9:00)";
 /// Submit-failure fallback (menus.md §6.5 step 11).
 const SUBMIT_FAILED_MESSAGE: &str = "Bestellung konnte nicht aufgegeben werden";
 /// A cancellation that resolved to no live order (§6.5 step 2). Advisory: the
@@ -93,6 +94,10 @@ impl MenuStore {
 
     pub fn snapshot(&self) -> MenuSnapshot {
         let s = self.inner.lock().unwrap();
+        self.snapshot_locked(&s)
+    }
+
+    fn snapshot_locked(&self, s: &State) -> MenuSnapshot {
         MenuSnapshot {
             items: s.items.clone(),
             available_dates: Self::available_dates(&s.items),
@@ -250,6 +255,19 @@ impl MenuStore {
         let key = format!("{menu_id}|{date_key}");
         {
             let mut s = self.inner.lock().unwrap();
+            // A pending selection can always be removed, even after the cutoff.
+            let was_pending =
+                s.pending_orders.contains(&key) || s.pending_cancellations.contains(&key);
+            if was_pending {
+                s.pending_orders.retain(|k| *k != key);
+                s.pending_cancellations.retain(|k| *k != key);
+                return self.snapshot_locked(&s);
+            }
+            // No new order or new cancellation may start after the cutoff.
+            if is_ordering_cutoff(self.clock.as_ref(), &date_key) {
+                s.error = Some(ORDERING_CUTOFF_MESSAGE.to_string());
+                return self.snapshot_locked(&s);
+            }
             // §5: a card displays as ordered when its whole category is ordered
             // that day, not only when its own flag is set. Branching on the raw
             // flag sent a tap on such a card into pending_orders and re-ordered
@@ -258,15 +276,14 @@ impl MenuStore {
             let is_ordered = s.items.iter().any(|it| {
                 it.id == menu_id && it.day == date_key && is_effectively_ordered(it, &ordered_cats)
             });
-            let set = if is_ordered {
-                &mut s.pending_cancellations
-            } else {
-                &mut s.pending_orders
-            };
-            if let Some(pos) = set.iter().position(|k| *k == key) {
-                set.remove(pos);
-            } else {
-                set.push(key);
+            if is_ordered {
+                s.pending_cancellations.push(key);
+            } else if s
+                .items
+                .iter()
+                .any(|it| it.id == menu_id && it.day == date_key && it.available)
+            {
+                s.pending_orders.push(key);
             }
         }
         self.snapshot()
@@ -307,13 +324,26 @@ impl MenuStore {
             return Ok(self.snapshot());
         }
 
-        // 2. resolve cancellations → position IDs.
-        let (cancel_ids, unresolved_cancellations) =
-            resolve_cancellations(&items, current_orders, &pending_cancellations);
+        // Filter cancellations before resolution so closed days cannot enter the batch.
+        let mut has_cutoff_blocked = false;
+        let eligible_cancellations: Vec<String> = pending_cancellations
+            .iter()
+            .filter(|key| {
+                let (_, day) = split_key(key);
+                if self.is_ordering_cutoff(&day) {
+                    has_cutoff_blocked = true;
+                    false
+                } else {
+                    true
+                }
+            })
+            .cloned()
+            .collect();
+        let (cancel_targets, resolved_cancellations, unresolved_cancellations) =
+            resolve_cancellation_entries(&items, current_orders, &eligible_cancellations);
 
         // 3. resolve new orders + 4. cutoff filter.
         let mut allowed: Vec<(String, String)> = Vec::new();
-        let mut has_cutoff_blocked = false;
         for key in &pending_orders {
             let (menu_id, date_str) = split_key(key);
             if self.is_ordering_cutoff(&date_str) {
@@ -322,37 +352,132 @@ impl MenuStore {
                 allowed.push((menu_id, date_str));
             }
         }
-        if has_cutoff_blocked && allowed.is_empty() && cancel_ids.is_empty() {
-            // everything blocked, nothing to do → error, pending NOT cleared.
-            self.inner.lock().unwrap().error = Some(ORDERING_CUTOFF_MESSAGE.to_string());
+        if allowed.is_empty() && cancel_targets.is_empty() && has_cutoff_blocked {
+            // Nothing eligible to submit: keep every pending selection (blocked or
+            // unresolved) and do not reach the backend. Unresolved-only submits still
+            // fall through to the 0/0 analytics + refresh path required by §6.5.
+            self.inner.lock().unwrap().error =
+                submit_error(has_cutoff_blocked, unresolved_cancellations).map(str::to_string);
             return Ok(self.snapshot());
         }
 
-        // 5. optimistic update + clear pending.
-        {
-            let mut s = self.inner.lock().unwrap();
-            for it in s.items.iter_mut() {
-                let k = format!("{}|{}", it.id, it.day);
-                if pending_cancellations.contains(&k) {
-                    it.ordered = false;
-                }
-                if pending_orders.contains(&k) {
-                    it.ordered = true;
+        // 6-8. cancel → add+confirm → refresh. Optimistic updates are applied per
+        // phase, only for requests about to be sent, and reverted for anything the
+        // send boundary refuses or that fails.
+        let mut failure: Option<crate::error::CoreError> = None;
+        let mut cancelled_positions: HashSet<String> = HashSet::new();
+        if !cancel_targets.is_empty() {
+            let mut previous_ordered: Vec<(String, bool)> = Vec::new();
+            {
+                let mut s = self.inner.lock().unwrap();
+                for (key, _) in &resolved_cancellations {
+                    if let Some(it) = s
+                        .items
+                        .iter_mut()
+                        .find(|it| format!("{}|{}", it.id, it.day) == *key)
+                    {
+                        previous_ordered.push((key.clone(), it.ordered));
+                        it.ordered = false;
+                    }
                 }
             }
-            s.pending_orders.clear();
-            s.pending_cancellations.clear();
-            s.error =
-                submit_error(has_cutoff_blocked, unresolved_cancellations).map(str::to_string);
+            self.set_progress(Some(OrderProgress::Cancelling), &progress);
+            let outcome = self.gourmet.cancel_orders(cancel_targets).await;
+            cancelled_positions = outcome.cancelled.iter().cloned().collect();
+            let cancelled_keys: Vec<String> = resolved_cancellations
+                .iter()
+                .filter(|(_, position_id)| cancelled_positions.contains(position_id))
+                .map(|(key, _)| key.clone())
+                .collect();
+            {
+                let mut s = self.inner.lock().unwrap();
+                s.pending_cancellations
+                    .retain(|key| !cancelled_keys.contains(key));
+                for (key, previous) in &previous_ordered {
+                    if let Some((_, position_id)) =
+                        resolved_cancellations.iter().find(|(k, _)| k == key)
+                    {
+                        if !cancelled_positions.contains(position_id) {
+                            if let Some(it) = s
+                                .items
+                                .iter_mut()
+                                .find(|it| format!("{}|{}", it.id, it.day) == *key)
+                            {
+                                it.ordered = *previous;
+                            }
+                        }
+                    }
+                }
+            }
+            has_cutoff_blocked |= !outcome.blocked.is_empty();
+            if let Some(e) = outcome.error {
+                failure = Some(e);
+            }
         }
 
-        // 6-8. cancel → add+confirm → refresh. Only failures in 6-7 propagate (fetch_menus
-        // swallows its own errors).
-        if let Err(e) = self
-            .run_submit_pipeline(&cancel_ids, &allowed, &progress)
-            .await
-        {
-            // 11. revert on failure.
+        let mut ordered_pairs: Vec<(String, String)> = Vec::new();
+        if failure.is_none() {
+            // The cancellation phase may have crossed 09:00: re-filter before add.
+            let mut currently_allowed: Vec<(String, String)> = Vec::new();
+            for (menu_id, date_key) in allowed {
+                if self.is_ordering_cutoff(&date_key) {
+                    has_cutoff_blocked = true;
+                } else {
+                    currently_allowed.push((menu_id, date_key));
+                }
+            }
+            allowed = currently_allowed;
+            if !allowed.is_empty() {
+                let allowed_keys: Vec<String> = allowed
+                    .iter()
+                    .map(|(menu_id, date_key)| format!("{menu_id}|{date_key}"))
+                    .collect();
+                {
+                    let mut s = self.inner.lock().unwrap();
+                    for it in s.items.iter_mut() {
+                        if allowed_keys.contains(&format!("{}|{}", it.id, it.day)) {
+                            it.ordered = true;
+                        }
+                    }
+                }
+                self.set_progress(Some(OrderProgress::Adding), &progress);
+                let add_outcome = self.gourmet.add_to_cart(allowed.clone()).await;
+                has_cutoff_blocked |= !add_outcome.blocked.is_empty();
+                ordered_pairs = add_outcome.ordered.clone();
+                let ordered_keys: Vec<String> = ordered_pairs
+                    .iter()
+                    .map(|(menu_id, date_key)| format!("{menu_id}|{date_key}"))
+                    .collect();
+                {
+                    let mut s = self.inner.lock().unwrap();
+                    // Add was accepted: clear new-order pending entries now, before
+                    // confirm, so a confirm failure cannot resend AddToMenuesCart.
+                    s.pending_orders.retain(|key| !ordered_keys.contains(key));
+                    for it in s.items.iter_mut() {
+                        let key = format!("{}|{}", it.id, it.day);
+                        if allowed_keys.contains(&key) && !ordered_keys.contains(&key) {
+                            it.ordered = false;
+                        }
+                    }
+                }
+                if let Some(e) = add_outcome.error {
+                    failure = Some(e);
+                } else if !ordered_keys.is_empty() {
+                    self.set_progress(Some(OrderProgress::Confirming), &progress);
+                    if let Err(e) = self.gourmet.confirm_orders().await {
+                        failure = Some(e);
+                    }
+                }
+            }
+        }
+        if failure.is_none() {
+            self.set_progress(Some(OrderProgress::Refreshing), &progress);
+            self.fetch_menus(true).await?; // swallows its own errors → never throws here
+        }
+
+        if let Some(e) = failure {
+            // 11. revert the display; only requests that never succeeded stay pending
+            // (handled above), blocked and unresolved pending selections remain too.
             self.set_progress(None, &progress);
             self.inner.lock().unwrap().error = Some(match e.to_string().as_str() {
                 "" => SUBMIT_FAILED_MESSAGE.to_string(),
@@ -370,43 +495,23 @@ impl MenuStore {
             return Ok(self.snapshot());
         }
 
-        // 9. analytics.
+        // 9. analytics count only the eligible actions actually submitted.
         if let Some(a) = &self.analytics {
             let props = std::collections::HashMap::from([
-                ("orderedCount".to_string(), allowed.len().to_string()),
-                ("cancelledCount".to_string(), cancel_ids.len().to_string()),
+                ("orderedCount".to_string(), ordered_pairs.len().to_string()),
+                (
+                    "cancelledCount".to_string(),
+                    cancelled_positions.len().to_string(),
+                ),
             ]);
             a.track("order.submitted".to_string(), props);
         }
 
-        // 10. finish: clear progress; error = cutoff msg if anything was blocked, else None.
-        // 10. finish: cutoff message wins over the advisory cancellation line —
-        // it describes the blocking outcome, the other only asks to check orders.
+        // 10. finish. The cutoff message wins over the advisory cancellation line.
         self.set_progress(None, &progress);
         self.inner.lock().unwrap().error =
             submit_error(has_cutoff_blocked, unresolved_cancellations).map(str::to_string);
         Ok(self.snapshot())
-    }
-
-    async fn run_submit_pipeline(
-        &self,
-        cancel_ids: &[String],
-        allowed: &[(String, String)],
-        progress: &Option<Arc<dyn ProgressListener>>,
-    ) -> CoreResult<()> {
-        if !cancel_ids.is_empty() {
-            self.set_progress(Some(OrderProgress::Cancelling), progress);
-            self.gourmet.cancel_orders(cancel_ids.to_vec()).await?;
-        }
-        if !allowed.is_empty() {
-            self.set_progress(Some(OrderProgress::Adding), progress);
-            self.gourmet.add_to_cart(allowed.to_vec()).await?;
-            self.set_progress(Some(OrderProgress::Confirming), progress);
-            self.gourmet.confirm_orders().await?;
-        }
-        self.set_progress(Some(OrderProgress::Refreshing), progress);
-        self.fetch_menus(true).await?; // swallows its own errors → never throws here
-        Ok(())
     }
 
     fn set_progress(
@@ -478,31 +583,51 @@ fn order_matches_item(order: &OrderedMenu, item: &MenuItem, date_key: &str) -> b
 /// collapse: two cards of one category on one day are one order, and sending
 /// the same position twice made the second POST hit a gone position and abort
 /// the whole batch.
+#[cfg(test)]
 fn resolve_cancellations(
     items: &[MenuItem],
     orders: &[OrderedMenu],
     pending_cancellations: &[String],
 ) -> (Vec<String>, usize) {
-    let mut ids = Vec::new();
+    let (targets, _, unresolved) =
+        resolve_cancellation_entries(items, orders, pending_cancellations);
+    (targets.into_iter().map(|(id, _)| id).collect(), unresolved)
+}
+
+/// Like [`resolve_cancellations`], but also returns the pending keys that actually
+/// resolved to a position ID so a successful submit clears exactly those entries.
+/// Targets carry (positionId, Vienna date key) so the send boundary can re-check them.
+type ResolvedCancellations = (Vec<(String, String)>, Vec<(String, String)>, usize);
+
+fn resolve_cancellation_entries(
+    items: &[MenuItem],
+    orders: &[OrderedMenu],
+    pending_cancellations: &[String],
+) -> ResolvedCancellations {
+    let mut targets: Vec<(String, String)> = Vec::new();
+    let mut resolved: Vec<(String, String)> = Vec::new();
     let mut unresolved = 0usize;
     for key in pending_cancellations {
         let (menu_id, date_str) = split_key(key);
-        let resolved = items
+        let resolved_order = items
             .iter()
             .find(|it| it.id == menu_id && it.day == date_str)
             .and_then(|item| {
                 orders
                     .iter()
                     .find(|o| order_matches_item(o, item, &date_str))
-            })
-            .map(|o| o.position_id.clone());
-        match resolved {
-            Some(id) if !ids.contains(&id) => ids.push(id),
-            Some(_) => {}
+            });
+        match resolved_order {
+            Some(order) => {
+                resolved.push((key.clone(), order.position_id.clone()));
+                if !targets.iter().any(|(id, _)| *id == order.position_id) {
+                    targets.push((order.position_id.clone(), date_str));
+                }
+            }
             None => unresolved += 1,
         }
     }
-    (ids, unresolved)
+    (targets, resolved, unresolved)
 }
 
 /// The one error line a finished submit puts on the snapshot: the cutoff message
@@ -571,7 +696,7 @@ mod tests {
     use crate::datetime::{FixedClock, SystemClock};
     use crate::domain::{Credentials, MenuCategory};
     use crate::gourmet::api::GourmetApi;
-    use crate::http::{CapturingTransport, HttpResponse};
+    use crate::http::{CapturingTransport, HttpResponse, RequestBody};
     use crate::storage::MemoryKv;
 
     /// Wrap a live GourmetApi in a provider (stores now take `Arc<GourmetProvider>`).
@@ -584,6 +709,8 @@ mod tests {
     const MENUS_0: &str = include_str!("../../tests/fixtures/gourmet/menus-page-0.html");
     const MENUS_1: &str = include_str!("../../tests/fixtures/gourmet/menus-page-1.html");
     const ORDERS_PAGE: &str = include_str!("../../tests/fixtures/gourmet/orders-page.html");
+    const ORDERS_EDIT: &str =
+        include_str!("../../tests/fixtures/gourmet/orders-page-edit-mode.html");
 
     fn ok(body: &str) -> HttpResponse {
         HttpResponse {
@@ -607,17 +734,45 @@ mod tests {
         }
     }
 
-    async fn logged_in_gourmet(t: &Arc<CapturingTransport>) -> Arc<GourmetProvider> {
+    fn open_clock() -> Arc<dyn Clock> {
+        Arc::new(FixedClock {
+            epoch_ms: vienna_ms(2026, 2, 10, 8, 0),
+        })
+    }
+
+    struct ManualClock(std::sync::atomic::AtomicI64);
+    impl ManualClock {
+        fn new(epoch_ms: i64) -> Arc<Self> {
+            Arc::new(Self(std::sync::atomic::AtomicI64::new(epoch_ms)))
+        }
+        fn set(&self, epoch_ms: i64) {
+            self.0.store(epoch_ms, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    impl Clock for ManualClock {
+        fn now_epoch_ms(&self) -> i64 {
+            self.0.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    async fn logged_in_gourmet_with_clock(
+        t: &Arc<CapturingTransport>,
+        clock: Arc<dyn Clock>,
+    ) -> Arc<GourmetProvider> {
         t.queue_response(ok(G_LOGIN_PAGE));
         t.queue_response(ok(G_LOGIN_OK));
-        let api = Arc::new(GourmetApi::new(t.clone()));
+        let api = Arc::new(GourmetApi::with_clock(t.clone(), clock.clone()));
         api.login(Credentials {
             username: "u".into(),
             password: "p".into(),
         })
         .await
         .unwrap();
-        gp(api)
+        Arc::new(GourmetProvider::new(api, clock))
+    }
+
+    async fn logged_in_gourmet(t: &Arc<CapturingTransport>) -> Arc<GourmetProvider> {
+        logged_in_gourmet_with_clock(t, open_clock()).await
     }
 
     fn order(position_id: &str, epoch_ms: i64, title: &str) -> OrderedMenu {
@@ -645,7 +800,7 @@ mod tests {
     fn toggle_pending_cancels_when_the_category_stands_ordered() {
         let t = Arc::new(CapturingTransport::new());
         let g = gp(Arc::new(GourmetApi::new(t.clone())));
-        let store = MenuStore::new(g, Arc::new(MemoryKv::new()), Arc::new(SystemClock));
+        let store = MenuStore::new(g, Arc::new(MemoryKv::new()), open_clock());
         store.inner.lock().unwrap().items = vec![
             item_in("menu-001", "2026-02-10", MenuCategory::Menu1),
             item_in("menu-002", "2026-02-10", MenuCategory::Menu1),
@@ -804,7 +959,7 @@ mod tests {
     async fn toggle_pending_moves_between_orders_and_cancellations() {
         let t = Arc::new(CapturingTransport::new());
         let g = gp(Arc::new(GourmetApi::new(t.clone())));
-        let store = MenuStore::new(g, Arc::new(MemoryKv::new()), Arc::new(SystemClock));
+        let store = MenuStore::new(g, Arc::new(MemoryKv::new()), open_clock());
         store.inner.lock().unwrap().items = vec![
             // Distinct categories: §5 marks a whole category ordered for the day,
             // so two Menu1 cards would not isolate the two branches this covers.
@@ -924,6 +1079,155 @@ mod tests {
             .timestamp_millis()
     }
 
+    /// @req REQ-SCR-01
+    #[test]
+    fn unavailable_or_unknown_card_cannot_be_queued() {
+        let t = Arc::new(CapturingTransport::new());
+        let store = MenuStore::new(
+            gp(Arc::new(GourmetApi::new(t))),
+            Arc::new(MemoryKv::new()),
+            open_clock(),
+        );
+        store.inner.lock().unwrap().items = vec![item("menu-001", "2026-02-10", false, false)];
+        let snapshot = store.toggle_pending("menu-001".into(), "2026-02-10".into(), &[]);
+        assert!(snapshot.pending_orders.is_empty());
+        let snapshot = store.toggle_pending("missing".into(), "2026-02-10".into(), &[]);
+        assert!(snapshot.pending_orders.is_empty());
+    }
+
+    /// @req REQ-SCR-01
+    #[tokio::test]
+    async fn queued_cancellation_at_cutoff_is_retained_and_never_sent() {
+        let t = Arc::new(CapturingTransport::new());
+        let clock = ManualClock::new(vienna_ms(2026, 2, 10, 8, 0));
+        let store = MenuStore::new(
+            gp(Arc::new(GourmetApi::new(t.clone()))),
+            Arc::new(MemoryKv::new()),
+            clock.clone(),
+        );
+        store.inner.lock().unwrap().items = vec![item("menu-001", "2026-02-10", true, true)];
+        let orders = vec![order("P1", vienna_ms(2026, 2, 10, 8, 0), "MENÜ I")];
+        store.toggle_pending("menu-001".into(), "2026-02-10".into(), &orders);
+        clock.set(vienna_ms(2026, 2, 10, 9, 0));
+        let snapshot = store.submit_orders(&orders, None).await.unwrap();
+        assert!(
+            t.requests().is_empty(),
+            "late cancellation must not reach the backend"
+        );
+        assert_eq!(snapshot.pending_cancellations, ["menu-001|2026-02-10"]);
+        assert!(snapshot.items[0].ordered);
+        assert_eq!(snapshot.error.as_deref(), Some(ORDERING_CUTOFF_MESSAGE));
+    }
+
+    /// @req REQ-SCR-01
+    #[tokio::test]
+    async fn mixed_batch_submits_only_open_actions_and_keeps_blocked_pending() {
+        let t = Arc::new(CapturingTransport::new());
+        let clock = ManualClock::new(vienna_ms(2026, 2, 10, 8, 0));
+        let g = logged_in_gourmet_with_clock(&t, clock.clone()).await;
+        let analytics = Arc::new(RecordingAnalytics::default());
+        let store = MenuStore::new(g, Arc::new(MemoryKv::new()), clock.clone())
+            .with_analytics(analytics.clone());
+        let mut blocked = item_in("menu-001", "2026-02-10", MenuCategory::Menu1);
+        blocked.ordered = true;
+        let new_future = item_in("menu-002", "2026-02-11", MenuCategory::Menu1);
+        let mut cancel_future = item_in("menu-003", "2026-02-11", MenuCategory::Menu2);
+        cancel_future.ordered = true;
+        store.inner.lock().unwrap().items = vec![blocked, new_future, cancel_future];
+        let orders = vec![
+            order("POS-001", vienna_ms(2026, 2, 10, 8, 0), "MENÜ I"),
+            order("POS-002", vienna_ms(2026, 2, 11, 8, 0), "MENÜ II"),
+        ];
+        store.toggle_pending("menu-001".into(), "2026-02-10".into(), &orders);
+        store.toggle_pending("menu-002".into(), "2026-02-11".into(), &orders);
+        store.toggle_pending("menu-003".into(), "2026-02-11".into(), &orders);
+        clock.set(vienna_ms(2026, 2, 10, 9, 0));
+
+        t.queue_response(ok(ORDERS_EDIT)); // cancel form lookup
+        t.queue_response(ok("<html>cancelled</html>")); // cancel POS-002
+        t.queue_response(ok(r#"{"success":true}"#)); // add future order
+        t.queue_response(ok(ORDERS_PAGE)); // confirm check (no toggle)
+        t.queue_response(ok(MENUS_0)); // refresh page 0
+        t.queue_response(ok(MENUS_1)); // refresh page 1
+
+        let snap = store.submit_orders(&orders, None).await.unwrap();
+        assert_eq!(snap.error.as_deref(), Some(ORDERING_CUTOFF_MESSAGE));
+        assert_eq!(
+            snap.pending_cancellations,
+            ["menu-001|2026-02-10"],
+            "only the blocked cancellation remains pending"
+        );
+        assert!(snap.pending_orders.is_empty());
+
+        let reqs = t.requests();
+        let cancel_posts: Vec<_> = reqs
+            .iter()
+            .filter(|r| r.url == crate::gourmet::GOURMET_CANCEL_POSITION_URL)
+            .collect();
+        assert_eq!(cancel_posts.len(), 1);
+        match &cancel_posts[0].body {
+            Some(RequestBody::Form(fields)) => {
+                assert_eq!(fields[0].1, "POS-002");
+                assert!(
+                    fields
+                        .iter()
+                        .all(|(k, v)| !k.contains("POS-001") && v != "POS-001"),
+                    "blocked position must not appear in the request"
+                );
+            }
+            other => panic!("expected form body, got {other:?}"),
+        }
+        let add = reqs
+            .iter()
+            .find(|r| r.url.contains("AddToMenuesCart"))
+            .expect("eligible new order posted");
+        match &add.body {
+            Some(RequestBody::Json(body)) => {
+                let v: serde_json::Value = serde_json::from_str(body).unwrap();
+                assert_eq!(v["dates"].as_array().unwrap().len(), 1);
+                assert_eq!(v["dates"][0]["date"], "02-11-2026");
+                assert_eq!(v["dates"][0]["menuIds"], serde_json::json!(["menu-002"]));
+            }
+            other => panic!("expected json body, got {other:?}"),
+        }
+        let events = analytics.events.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        let props: HashMap<_, _> = events[0].1.iter().cloned().collect();
+        assert_eq!(props["orderedCount"], "1");
+        assert_eq!(props["cancelledCount"], "1");
+    }
+
+    /// @req REQ-SCR-01
+    #[tokio::test]
+    async fn blocked_category_cancellation_restores_the_original_raw_flag() {
+        let t = Arc::new(CapturingTransport::new());
+        let clock = ManualClock::new(vienna_ms(2026, 2, 10, 8, 59));
+        let g = logged_in_gourmet_with_clock(&t, clock.clone()).await;
+        let store = MenuStore::new(g, Arc::new(MemoryKv::new()), clock.clone());
+        store.inner.lock().unwrap().items = vec![item("menu-001", "2026-02-11", true, false)];
+        let orders = vec![order("P1", vienna_ms(2026, 2, 11, 8, 0), "MENÜ I")];
+        store.toggle_pending("menu-001".into(), "2026-02-11".into(), &orders);
+        t.queue_response(ok(ORDERS_EDIT));
+        t.queue_response(HttpResponse {
+            status: 500,
+            headers: vec![],
+            body: String::new(),
+        });
+        t.on_request(move || clock.set(vienna_ms(2026, 2, 10, 9, 0)));
+        let snapshot = store.submit_orders(&orders, None).await.unwrap();
+        assert!(snapshot
+            .pending_cancellations
+            .contains(&"menu-001|2026-02-11".to_string()));
+        assert!(
+            !snapshot
+                .items
+                .iter()
+                .find(|i| i.id == "menu-001")
+                .unwrap()
+                .ordered
+        );
+    }
+
     #[tokio::test]
     async fn submit_no_op_when_nothing_pending() {
         let t = Arc::new(CapturingTransport::new());
@@ -1010,7 +1314,11 @@ mod tests {
 
         let snap = store.submit_orders(&[], None).await.unwrap();
         assert_eq!(snap.error.as_deref(), Some("Add to cart failed: nope"));
-        assert!(snap.pending_orders.is_empty()); // cleared during optimistic update
+        assert_eq!(
+            snap.pending_orders,
+            ["menu-001|2026-02-15"],
+            "a failed action remains pending for retry or removal"
+        );
         assert_eq!(store.order_progress(), None);
     }
 }

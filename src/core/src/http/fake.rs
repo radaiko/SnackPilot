@@ -8,6 +8,7 @@ use std::sync::Mutex;
 pub struct CapturingTransport {
     requests: Mutex<Vec<Request>>,
     responses: Mutex<std::collections::VecDeque<HttpResponse>>,
+    on_request: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
 }
 
 impl CapturingTransport {
@@ -15,7 +16,13 @@ impl CapturingTransport {
         Self {
             requests: Mutex::new(vec![]),
             responses: Mutex::new(Default::default()),
+            on_request: Mutex::new(None),
         }
+    }
+    /// Test hook: runs synchronously when a request reaches the transport, before
+    /// the queued response is returned (used to advance an injected clock at an await).
+    pub fn on_request(&self, hook: impl Fn() + Send + Sync + 'static) {
+        *self.on_request.lock().unwrap() = Some(Box::new(hook));
     }
     pub fn queue_response(&self, resp: HttpResponse) {
         self.responses.lock().unwrap().push_back(resp);
@@ -38,6 +45,9 @@ impl Transport for CapturingTransport {
     ) -> Pin<Box<dyn Future<Output = CoreResult<HttpResponse>> + Send + 'a>> {
         Box::pin(async move {
             self.requests.lock().unwrap().push(req);
+            if let Some(hook) = self.on_request.lock().unwrap().as_ref() {
+                hook();
+            }
             let resp =
                 self.responses
                     .lock()

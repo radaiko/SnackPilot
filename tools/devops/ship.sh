@@ -7,8 +7,8 @@ DRY_RUN="${DRY_RUN:-0}"
 HISTORY="$REPO_ROOT/.ship-history"
 BUILDNO_FILE="$REPO_ROOT/tools/devops/.build-number"
 CARGO="src/core/Cargo.toml"
-PROJECT_YML="src/ui/ios/project.yml"
-GRADLE="src/ui/android/app/build.gradle.kts"
+PROJECT_YML="src/ui-cmp/iosApp/project.yml"
+GRADLE="src/ui-cmp/androidApp/build.gradle.kts"
 
 # Revert the version-file bumps if we fail after editing them but before the commit lands.
 bumped=0; committed=0
@@ -31,18 +31,16 @@ read -rp "New version (strict semver, > $last): " VERSION
 validate_semver "$VERSION" || die "invalid version '$VERSION' — must be X.Y.Z"
 version_gt "$VERSION" "$last" || die "$VERSION must be strictly greater than $last"
 
-# 2. platforms
-echo "Platforms:  1) iOS   2) Android   3) Desktop   4) all" >&2
-read -rp "Select (e.g. 1,2 or 4): " sel
-do_ios=0; do_android=0; do_desktop=0
-[[ "$sel" == *1* || "$sel" == *4* ]] && do_ios=1
-[[ "$sel" == *2* || "$sel" == *4* ]] && do_android=1
-[[ "$sel" == *3* || "$sel" == *4* ]] && do_desktop=1
-[[ $do_ios -eq 1 || $do_android -eq 1 || $do_desktop -eq 1 ]] || die "no platform selected"
+# 2. platforms (desktop is parked; its gpui build lives on archive/v2-gpui)
+echo "Platforms:  1) iOS   2) Android   3) all" >&2
+read -rp "Select (e.g. 1,2 or 3): " sel
+do_ios=0; do_android=0
+[[ "$sel" == *1* || "$sel" == *3* ]] && do_ios=1
+[[ "$sel" == *2* || "$sel" == *3* ]] && do_android=1
+[[ $do_ios -eq 1 || $do_android -eq 1 ]] || die "no platform selected"
 label=""
 [[ $do_ios -eq 1 ]] && label="ios"
 [[ $do_android -eq 1 ]] && label="${label:+$label,}android"
-[[ $do_desktop -eq 1 ]] && label="${label:+$label,}desktop"
 info "shipping v$VERSION ($label)"
 
 # Fail fast if a target tag already exists, so a collision can't orphan a Release commit later.
@@ -89,24 +87,14 @@ fi
 
 # 5b. Android artifact
 if [[ $do_android -eq 1 ]]; then
-  [[ -f "src/ui/android/keystore.properties" ]] || err "no keystore.properties — artifacts will be UNSIGNED (run: make android-keystore)"
-  # Rebuild the core .so/bindings in release mode (incl. the version bump above) — gradle alone
-  # reuses the prebuilt jniLibs, so without this the shipped app reports a stale core version.
-  # Always: a debug-profile .so in a store build is many times larger and slower, and the
-  # staleness stamp cannot tell the two profiles apart.
-  info "Android: rebuilding the Rust core in release mode"
-  ( cd "$REPO_ROOT" && tools/devops/ui-android-build.sh --release )
+  [[ -f "src/ui-cmp/keystore.properties" ]] || err "no keystore.properties — artifacts will be UNSIGNED (run: make android-keystore)"
+  # The Compose Gradle build links the bridge itself (buildBridgeRelease → cargo-ndk, release
+  # profile), so the version bump above is picked up by this build — no separate core step.
   info "Android: bundleRelease + assembleRelease"
-  ( cd src/ui/android && ./gradlew :app:bundleRelease :app:assembleRelease )
-  cp src/ui/android/app/build/outputs/bundle/release/app-release.aab "$outdir/SnackPilot-$VERSION.aab"
-  cp src/ui/android/app/build/outputs/apk/release/app-release.apk "$outdir/SnackPilot-$VERSION.apk"
+  ( cd src/ui-cmp && ./gradlew :androidApp:bundleRelease :androidApp:assembleRelease )
+  cp src/ui-cmp/androidApp/build/outputs/bundle/release/androidApp-release.aab "$outdir/SnackPilot-$VERSION.aab"
+  cp src/ui-cmp/androidApp/build/outputs/apk/release/androidApp-release.apk "$outdir/SnackPilot-$VERSION.apk"
   ok "Android artifacts: $outdir/SnackPilot-$VERSION.{aab,apk}"
-fi
-
-# 5c. Desktop artifacts: CI builds them, so this only reports the trigger.
-if [[ $do_desktop -eq 1 ]]; then
-  info "Desktop: GitHub Actions builds macOS + Windows from the desktop/v$VERSION tag"
-  info "         and publishes the GitHub release; nothing is built here"
 fi
 
 # 6. commit + tag + history (skip on dry-run)
@@ -120,7 +108,6 @@ git commit -m "Release v$VERSION ($label)"
 committed=1
 [[ $do_ios -eq 1 ]] && git tag "ios/v$VERSION"
 [[ $do_android -eq 1 ]] && git tag "android/v$VERSION"
-[[ $do_desktop -eq 1 ]] && git tag "desktop/v$VERSION"
 echo "$VERSION" >> "$HISTORY"
 ok "committed Release v$VERSION ($label) and tagged locally"
 info "artifacts in dist/. To publish the tags later: git push && git push --tags"

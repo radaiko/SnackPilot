@@ -7,7 +7,7 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 cd "$REPO_ROOT"
 
-version="$(grep -m1 'MARKETING_VERSION:' src/ui/ios/project.yml | sed -E 's/.*"([^"]+)".*/\1/')"
+version="$(grep -m1 'MARKETING_VERSION:' src/ui-cmp/iosApp/project.yml | sed -E 's/.*"([^"]+)".*/\1/')"
 build="$(next_build_number)"
 archive="$(build_ios_archive "$build")"
 ok "archive created (build $build): $archive"

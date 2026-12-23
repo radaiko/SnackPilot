@@ -127,11 +127,13 @@ Triggered by the FAB on the Menus screen. Full behavior
 - **New orders:** each pending key is split back into `{ menuId, date }` (date reconstructed
   from `YYYY-MM-DD` as a local date) (v1: src/app/src-rn/store/menuStore.ts:222-226).
 
-### 4.2 Ordering cutoff filter
+### 4.2 Ordering and cancellation cutoff filter
 
-New orders whose date is cutoff-blocked are filtered out; **cancellation submission is not
-cutoff-filtered here** (the UI blocks cancellation via §7 instead)
-(v1: src/app/src-rn/store/menuStore.ts:228-234).
+Re-evaluate the cutoff when submitting both new orders and cancellations, including
+changes queued before the deadline. Never send cutoff-blocked actions to the backend.
+Filter blocked actions individually and process eligible actions for other days. Keep
+blocked pending changes available for removal and show a cutoff error. The v1 client
+filtered only new orders (menuStore.ts:228-234); that behavior is superseded.
 
 Cutoff rule `isOrderingCutoff(menuDate)` (v1: src/app/src-rn/utils/dateUtils.ts:94-99):
 
@@ -139,23 +141,18 @@ Cutoff rule `isOrderingCutoff(menuDate)` (v1: src/app/src-rn/utils/dateUtils.ts:
 - date is today → blocked iff current Vienna time ≥ 09:00
 - future date → never blocked
 
-If *all* new orders were cutoff-blocked and **no cancellation resolved to a positionId**
-(pending cancellations that failed §4.1 resolution do not count — the check is on the
-resolved IDs, `cancellationPositionIds.length === 0`, v1: menuStore.ts:231), set the error
-`Bestellung für heute geschlossen (Bestellschluss 9:00)` (exported constant
-`ORDERING_CUTOFF_MESSAGE`, v1: src/app/src-rn/store/menuStore.ts:11) and abort — pending
-sets are left untouched on this path (they are only cleared by the optimistic update,
-§4.3).
+If every resolvable action is cutoff-blocked, send no order or cancellation request,
+retain the pending changes and show a cutoff error. The existing ordering message is
+`Bestellung für heute geschlossen (Bestellschluss 9:00)` (v1: menuStore.ts:11).
 
 ### 4.3 Optimistic UI update
 
 Before any network call (v1: src/app/src-rn/store/menuStore.ts:236-254):
 
-- Every menu item matching a pending-cancellation key gets `ordered: false`; every item
-  matching a pending-order key gets `ordered: true` (including cutoff-blocked ones — they
-  are flipped optimistically too, then corrected by the refresh in step 4.4/3).
-- Both pending sets are cleared.
-- `error` is set to `ORDERING_CUTOFF_MESSAGE` if any new order was cutoff-blocked, else `null`.
+- Only eligible, resolved actions may change menu items' ordered state optimistically;
+  cutoff-blocked and unresolved actions must not appear to have succeeded.
+- Retain pending actions that have not successfully completed, including blocked changes.
+- Show a cutoff error if any order or cancellation was blocked.
 
 The **orders list itself is not optimistically updated** — only menu items' `ordered` flags.
 
@@ -221,7 +218,8 @@ If any step of §4.4 throws (v1: src/app/src-rn/store/menuStore.ts:287-299):
 - **Revert the optimistic update** by re-fetching menus from the server and replacing the
   item list + persisted menu cache with the fresh data. If that revert fetch also fails,
   keep the optimistic state silently.
-- Pending sets are NOT restored — the user's selections are lost on failure.
+- Successfully submitted pending actions are cleared; blocked and failed actions remain
+  available for removal or retry, subject to the cutoff.
 
 ---
 
@@ -372,15 +370,17 @@ are added.
 (v1: src/app/src-rn/utils/dateUtils.ts:107-112): past dates always blocked; today blocked
 from 09:00 Europe/Vienna; future dates never blocked.
 
-Enforcement is **client-side UI only** (v1: src/app/src-rn/components/OrderItem.tsx:21-32):
+The backend rejects late cancellations. The client must enforce this deadline in both
+Menus and Orders, and re-check immediately before sending a cancellation, including
+pending and confirmed-dialog actions. UI affordances alone are not sufficient:
 
 - The cancel button is disabled and visually dimmed when the cutoff applies.
 - While not yet cut off, the component re-evaluates the cutoff every 30 seconds
   (interval `30_000` ms) so the button locks live at 09:00 without a re-render trigger.
   Once cut off, the interval stops (it never unlocks).
-- The API-level `cancelOrders` performs no cutoff check, and `submitOrders` deliberately
-  does not filter cancellations by cutoff (v1: src/app/src-rn/store/menuStore.ts:228 comment
-  "cancellations are always allowed").
+- The historical v1 client did not filter menu-submission cancellations at the API
+  boundary (menuStore.ts:228). That client behavior is superseded: no cutoff-blocked
+  cancellation may be sent, even if it was queued or its confirmation opened earlier.
 
 ---
 

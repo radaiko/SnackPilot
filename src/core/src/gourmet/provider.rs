@@ -6,7 +6,7 @@ use crate::datetime::Clock;
 use crate::demo::gourmet::DemoGourmetApi;
 use crate::domain::{Bill, Credentials, GourmetUserInfo, MenuItem, OrderedMenu};
 use crate::error::CoreResult;
-use crate::gourmet::api::GourmetApi;
+use crate::gourmet::api::{AddOutcome, CancelOutcome, GourmetApi};
 use std::sync::{Arc, RwLock};
 
 /// Owned snapshot of the active backend — cloned out of the lock so awaits never hold it.
@@ -87,7 +87,7 @@ impl GourmetProvider {
         }
     }
 
-    pub async fn add_to_cart(&self, items: Vec<(String, String)>) -> CoreResult<()> {
+    pub async fn add_to_cart(&self, items: Vec<(String, String)>) -> AddOutcome {
         match self.current() {
             Handle::Live(a) => a.add_to_cart(items).await,
             Handle::Demo(d) => d.add_to_cart(items).await,
@@ -101,10 +101,10 @@ impl GourmetProvider {
         }
     }
 
-    pub async fn cancel_orders(&self, position_ids: Vec<String>) -> CoreResult<()> {
+    pub async fn cancel_orders(&self, targets: Vec<(String, String)>) -> CancelOutcome {
         match self.current() {
-            Handle::Live(a) => a.cancel_orders(position_ids).await,
-            Handle::Demo(d) => d.cancel_orders(position_ids).await,
+            Handle::Live(a) => a.cancel_orders(targets).await,
+            Handle::Demo(d) => d.cancel_orders(targets).await,
         }
     }
 

@@ -81,8 +81,19 @@ impl AppModel {
         }
         let _guard = ClearCancelling(self.hub());
         handle().block_on(async {
-            let _ = self.core().cancel_order(position_id.to_string()).await;
-            let _ = self.load_orders().await;
+            let result = self.core().cancel_order(position_id.to_string()).await;
+            let message = result
+                .err()
+                .map(|e| human_error(&e))
+                .or_else(|| self.core().orders_error());
+            let split = self.core().split_orders();
+            self.hub().update("orders_cancelled", |s| {
+                s.orders_split = Some(split);
+                s.orders_error = message.map(|message| ErrorText {
+                    message,
+                    retry: true,
+                });
+            });
         });
     }
 
@@ -139,10 +150,23 @@ impl AppModel {
             return false;
         }
         handle().block_on(async {
-            let _ = self.core().cancel_orders(ids).await;
-            let _ = self.load_orders().await;
+            let result = self.core().cancel_orders(ids).await;
+            let message = result
+                .err()
+                .map(|e| human_error(&e))
+                .or_else(|| self.core().orders_error());
+            let split = self.core().split_orders();
+            self.hub().update("orders_cancelled", |s| {
+                s.orders_split = Some(split);
+                s.orders_error = message.clone().map(|message| ErrorText {
+                    message,
+                    retry: true,
+                });
+            });
+            if message.is_none() {
+                self.end_order_selection();
+            }
         });
-        self.end_order_selection();
         self.hub().update("busy_off", |s| {
             s.busy = false;
             crate::desktop::clear_claim(s, "order.cancel_selected");

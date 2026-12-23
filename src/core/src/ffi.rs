@@ -64,7 +64,7 @@ impl SnackPilotCore {
         // Wrap the live scraping APIs in providers that swap to demo data on magic-credential
         // login (demo-mode §1). Stores hold the providers; the live path is untouched.
         let gourmet = Arc::new(GourmetProvider::new(
-            Arc::new(GourmetApi::new(gourmet_tx)),
+            Arc::new(GourmetApi::with_clock(gourmet_tx, clock.clone())),
             clock.clone(),
         ));
         let ventopay = Arc::new(VentopayProvider::new(

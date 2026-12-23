@@ -1,0 +1,51 @@
+# The port's Android gate: cold start on the Kantine login form, the demo credentials v1 uses for
+# App Store review (zero network), then a real demo order on the menus screen.
+#
+# The flow picks a *future* Monday — today is past the 09:00 cutoff, and the core rightly refuses
+# to order for it.
+appId: dev.radaiko.gourmetclient
+---
+- launchApp:
+    clearState: true
+# Android 13+ asks for POST_NOTIFICATIONS on launch (the model's permission step).
+- tapOn:
+    text: "Allow"
+    optional: true
+- assertVisible: "Kantine-Zugangsdaten"
+# An empty save answers with the v1 alert.
+- tapOn:
+    id: "login-save"
+- assertVisible: "Bitte Benutzername und Passwort eingeben"
+- tapOn:
+    id: "login-username"
+- inputText: "demo"
+- tapOn:
+    id: "login-password"
+- inputText: "demo1234!"
+- tapOn:
+    id: "login-save"
+- assertVisible: "Menüplan"
+- assertVisible:
+    id: "demo-badge"
+# The action bar does not exist while nothing is pending (03-features/menus.md §6.4).
+- assertNotVisible:
+    id: "order-submit"
+# Second Monday = next week, still orderable.
+- tapOn:
+    text: "Mo"
+    index: 1
+- assertVisible:
+    id: "day-chip-.*"
+- assertVisible: "MENÜ I"
+- assertVisible: "6,00 €"
+- tapOn:
+    id: "dish-.*"
+    index: 0
+- assertVisible: "Vorgemerkt"
+- assertVisible: "Bestellen (1)"
+- tapOn:
+    id: "order-submit"
+# A successful submit clears the pending set, so the bar goes away again.
+- assertNotVisible:
+    id: "order-submit"
+- assertNotVisible: "Vorgemerkt"

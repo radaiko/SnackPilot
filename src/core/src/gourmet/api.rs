@@ -1,6 +1,6 @@
 //! Gourmet operations orchestration (01-gourmet-scraping §6-§11). Wires client + parser.
 //! DO NOT MODIFY THE REQUEST SEQUENCES — deviations ban accounts.
-use crate::datetime::{format_menu_date, parse_bill_date};
+use crate::datetime::{format_menu_date, is_ordering_cutoff, parse_bill_date, Clock, SystemClock};
 use crate::domain::{Bill, BillingItem, Credentials, GourmetUserInfo, MenuItem, OrderedMenu};
 use crate::error::{CoreError, CoreResult};
 use crate::gourmet::client::GourmetClient;
@@ -20,18 +20,42 @@ enum EnsureOutcome {
     Refetched,
 }
 
+/// Result of a guarded add-to-cart call. `blocked` entries were refused at the
+/// send boundary and never reached the POST; `ordered` entries were accepted.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AddOutcome {
+    pub ordered: Vec<(String, String)>,
+    pub blocked: Vec<(String, String)>,
+    pub error: Option<CoreError>,
+}
+
+/// Result of a guarded cancellation batch. A partial failure still reports
+/// positions cancelled before the error so callers can clear only those entries.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CancelOutcome {
+    pub cancelled: Vec<String>,
+    pub blocked: Vec<String>,
+    pub error: Option<CoreError>,
+}
+
 pub struct GourmetApi {
     client: GourmetClient,
     user_info: Mutex<Option<GourmetUserInfo>>,
     credentials: Mutex<Option<Credentials>>,
+    clock: Arc<dyn Clock>,
 }
 
 impl GourmetApi {
     pub fn new(transport: Arc<dyn Transport>) -> Self {
+        Self::with_clock(transport, Arc::new(SystemClock))
+    }
+
+    pub fn with_clock(transport: Arc<dyn Transport>, clock: Arc<dyn Clock>) -> Self {
         Self {
             client: GourmetClient::new(transport),
             user_info: Mutex::new(None),
             credentials: Mutex::new(None),
+            clock,
         }
     }
 
@@ -164,19 +188,38 @@ impl GourmetApi {
     }
 
     /// §10.1 — group by first-seen date, JSON with lowercase `staffgroupId`.
-    pub async fn add_to_cart(&self, items: Vec<(String, String)>) -> CoreResult<()> {
-        let info = self
-            .user_info
-            .lock()
-            .unwrap()
-            .clone()
-            .ok_or(CoreError::NotLoggedIn)?;
+    /// Re-evaluates the cutoff immediately before building the one POST; entries
+    /// that became blocked are left out without changing the shape for the rest.
+    pub async fn add_to_cart(&self, items: Vec<(String, String)>) -> AddOutcome {
+        let mut outcome = AddOutcome::default();
+        let mut allowed = Vec::new();
+        for (menu_id, date_key) in items {
+            if is_ordering_cutoff(self.clock.as_ref(), &date_key) {
+                outcome.blocked.push((menu_id, date_key));
+            } else {
+                allowed.push((menu_id, date_key));
+            }
+        }
+        if allowed.is_empty() {
+            return outcome;
+        }
+
+        let info = match self.user_info.lock().unwrap().clone() {
+            Some(info) => info,
+            None => {
+                outcome.error = Some(CoreError::NotLoggedIn);
+                return outcome;
+            }
+        };
         let mut order: Vec<String> = Vec::new();
         let mut groups: HashMap<String, Vec<String>> = HashMap::new();
-        for (menu_id, date_key) in items {
-            groups.entry(date_key.clone()).or_default().push(menu_id);
-            if !order.contains(&date_key) {
-                order.push(date_key);
+        for (menu_id, date_key) in &allowed {
+            groups
+                .entry(date_key.clone())
+                .or_default()
+                .push(menu_id.clone());
+            if !order.contains(date_key) {
+                order.push(date_key.clone());
             }
         }
         let dates: Vec<serde_json::Value> = order
@@ -196,20 +239,33 @@ impl GourmetApi {
         })
         .to_string();
 
-        let resp = self.client.post_json(GOURMET_ADD_TO_CART_URL, body).await?;
-        let parsed: serde_json::Value =
-            serde_json::from_str(&resp).map_err(|e| CoreError::Parse {
-                detail: e.to_string(),
-            })?;
+        let resp = match self.client.post_json(GOURMET_ADD_TO_CART_URL, body).await {
+            Ok(resp) => resp,
+            Err(e) => {
+                outcome.error = Some(e);
+                return outcome;
+            }
+        };
+        let parsed: serde_json::Value = match serde_json::from_str(&resp) {
+            Ok(parsed) => parsed,
+            Err(e) => {
+                outcome.error = Some(CoreError::Parse {
+                    detail: e.to_string(),
+                });
+                return outcome;
+            }
+        };
         if parsed.get("success").and_then(|v| v.as_bool()) != Some(true) {
             let message = parsed
                 .get("message")
                 .and_then(|v| v.as_str())
                 .unwrap_or("unknown error")
                 .to_string();
-            return Err(CoreError::AddToCartFailed { detail: message });
+            outcome.error = Some(CoreError::AddToCartFailed { detail: message });
+            return outcome;
         }
-        Ok(())
+        outcome.ordered = allowed;
+        outcome
     }
 
     /// §9.3 — confirm = exit edit mode when the page is in edit mode.
@@ -226,11 +282,34 @@ impl GourmetApi {
     /// an order exists — no edit-mode toggle required — and cancels via a tokenless urlencoded POST
     /// to `/Controller/AlaMyOrders/CancelPosition`. Re-fetches between cancels so a still-present
     /// position's form data is fresh.
-    pub async fn cancel_orders(&self, position_ids: Vec<String>) -> CoreResult<()> {
-        for position_id in &position_ids {
-            let html = self.get_authenticated_html(GOURMET_ORDERS_URL).await?;
-            let form = parser::extract_cancel_form_data(&html, position_id)?;
-            self.client
+    pub async fn cancel_orders(&self, targets: Vec<(String, String)>) -> CancelOutcome {
+        let mut outcome = CancelOutcome::default();
+        for (position_id, date_key) in targets {
+            if is_ordering_cutoff(self.clock.as_ref(), &date_key) {
+                outcome.blocked.push(position_id);
+                continue;
+            }
+            let html = match self.get_authenticated_html(GOURMET_ORDERS_URL).await {
+                Ok(html) => html,
+                Err(e) => {
+                    outcome.error = Some(e);
+                    return outcome;
+                }
+            };
+            // A session re-login or slow GET can carry the request past 09:00.
+            if is_ordering_cutoff(self.clock.as_ref(), &date_key) {
+                outcome.blocked.push(position_id);
+                continue;
+            }
+            let form = match parser::extract_cancel_form_data(&html, &position_id) {
+                Ok(form) => form,
+                Err(e) => {
+                    outcome.error = Some(e);
+                    return outcome;
+                }
+            };
+            if let Err(e) = self
+                .client
                 .post_urlencoded(
                     GOURMET_CANCEL_POSITION_URL,
                     vec![
@@ -242,9 +321,14 @@ impl GourmetApi {
                         (format!("cp_Date_{position_id}"), form.date),
                     ],
                 )
-                .await?;
+                .await
+            {
+                outcome.error = Some(e);
+                return outcome;
+            }
+            outcome.cancelled.push(position_id);
         }
-        Ok(())
+        outcome
     }
 
     /// POST the edit-mode toggle, echoing the extracted editMode value (rebuilt orders §9.2).
@@ -375,10 +459,20 @@ mod tests {
         }
     }
 
+    fn open_clock() -> Arc<dyn Clock> {
+        use chrono::TimeZone;
+        let epoch = chrono_tz::Europe::Vienna
+            .with_ymd_and_hms(2026, 2, 10, 8, 0, 0)
+            .single()
+            .unwrap()
+            .timestamp_millis();
+        Arc::new(crate::datetime::FixedClock::new(epoch))
+    }
+
     async fn logged_in_api(t: &Arc<CapturingTransport>) -> GourmetApi {
         t.queue_response(ok(LOGIN_PAGE));
         t.queue_response(ok(LOGIN_SUCCESS));
-        let api = GourmetApi::new(t.clone());
+        let api = GourmetApi::with_clock(t.clone(), open_clock());
         api.login(Credentials {
             username: "u".into(),
             password: "p".into(),
@@ -386,6 +480,48 @@ mod tests {
         .await
         .unwrap();
         api
+    }
+
+    /// @req REQ-SCR-02
+    #[tokio::test]
+    async fn cancellation_crossing_cutoff_during_lookup_never_posts() {
+        use chrono::TimeZone;
+        use std::sync::atomic::{AtomicI64, Ordering};
+        struct MovingClock(AtomicI64);
+        impl Clock for MovingClock {
+            fn now_epoch_ms(&self) -> i64 {
+                self.0.load(Ordering::SeqCst)
+            }
+        }
+        let at = |hour, minute| {
+            chrono_tz::Europe::Vienna
+                .with_ymd_and_hms(2026, 2, 10, hour, minute, 0)
+                .single()
+                .unwrap()
+                .timestamp_millis()
+        };
+        let clock = Arc::new(MovingClock(AtomicI64::new(at(8, 59))));
+        let t = Arc::new(CapturingTransport::new());
+        t.queue_response(ok(LOGIN_PAGE));
+        t.queue_response(ok(LOGIN_SUCCESS));
+        let api = GourmetApi::with_clock(t.clone(), clock.clone());
+        api.login(Credentials {
+            username: "u".into(),
+            password: "p".into(),
+        })
+        .await
+        .unwrap();
+        let before = t.requests().len();
+        t.queue_response(ok(ORDERS_EDIT));
+        t.on_request(move || clock.0.store(at(9, 0), Ordering::SeqCst));
+        let outcome = api
+            .cancel_orders(vec![("POS-001".into(), "2026-02-10".into())])
+            .await;
+        assert_eq!(outcome.blocked, vec!["POS-001"]);
+        assert!(outcome.cancelled.is_empty());
+        assert!(outcome.error.is_none());
+        assert_eq!(t.requests().len(), before + 1);
+        assert_eq!(t.requests().last().unwrap().method, Method::Get);
     }
 
     #[tokio::test]
@@ -542,13 +678,15 @@ mod tests {
         let t = Arc::new(CapturingTransport::new());
         let api = logged_in_api(&t).await;
         t.queue_response(ok(r#"{"success":true}"#));
-        api.add_to_cart(vec![
-            ("menu-001".into(), "2026-02-10".into()),
-            ("menu-004".into(), "2026-02-10".into()),
-            ("menu-001".into(), "2026-02-11".into()),
-        ])
-        .await
-        .unwrap();
+        let outcome = api
+            .add_to_cart(vec![
+                ("menu-001".into(), "2026-02-10".into()),
+                ("menu-004".into(), "2026-02-10".into()),
+                ("menu-001".into(), "2026-02-11".into()),
+            ])
+            .await;
+        assert!(outcome.error.is_none(), "{:?}", outcome.error);
+        assert_eq!(outcome.ordered.len(), 3);
         let post = &t.requests()[2];
         assert_eq!(
             post.url,
@@ -570,11 +708,11 @@ mod tests {
     #[tokio::test]
     async fn add_to_cart_requires_user_info() {
         let t = Arc::new(CapturingTransport::new());
-        let api = GourmetApi::new(t.clone());
-        let err = api
+        let api = GourmetApi::with_clock(t.clone(), open_clock());
+        let outcome = api
             .add_to_cart(vec![("m".into(), "2026-02-10".into())])
-            .await
-            .unwrap_err();
+            .await;
+        let err = outcome.error.unwrap();
         assert_eq!(err.to_string(), "Not logged in");
     }
 
@@ -583,10 +721,10 @@ mod tests {
         let t = Arc::new(CapturingTransport::new());
         let api = logged_in_api(&t).await;
         t.queue_response(ok(r#"{"success":false,"message":"boom"}"#));
-        let err = api
+        let outcome = api
             .add_to_cart(vec![("m".into(), "2026-02-10".into())])
-            .await
-            .unwrap_err();
+            .await;
+        let err = outcome.error.unwrap();
         assert_eq!(err.to_string(), "Add to cart failed: boom");
     }
 
@@ -596,7 +734,11 @@ mod tests {
         let api = logged_in_api(&t).await;
         t.queue_response(ok(ORDERS_EDIT)); // GET orders (cancel form + login markers, no edit dance)
         t.queue_response(ok("<html>cancelled</html>")); // cancel POST
-        api.cancel_orders(vec!["POS-001".into()]).await.unwrap();
+        let outcome = api
+            .cancel_orders(vec![("POS-001".into(), "2026-02-10".into())])
+            .await;
+        assert!(outcome.error.is_none(), "{:?}", outcome.error);
+        assert_eq!(outcome.cancelled, vec!["POS-001".to_string()]);
 
         let post = t
             .requests()

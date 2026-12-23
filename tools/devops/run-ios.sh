@@ -9,7 +9,11 @@ BUNDLE_ID="dev.radaiko.gourmetclient"
 export IOS_SIM="${IOS_SIM:-iPhone 17 Pro}"
 cd "$REPO_ROOT"
 
-bootstrap_if_stale src/ui/ios/bootstrap.sh "src/ui/ios/.bootstrap-stamp"
+# The Compose host's bootstrap builds the arm64 simulator Rust library, links the Kotlin/Native
+# framework and regenerates SnackPilot.xcodeproj from project.yml. Always run it: Gradle and
+# Cargo cache the expensive steps, and project.yml edits must land in the build.
+info "bootstrapping the Compose iOS host"
+( cd "$REPO_ROOT" && bash src/ui-cmp/iosApp/bootstrap.sh )
 
 # Resolve a target simulator UDID: explicit DEVICE=, else the booted one, else IOS_SIM.
 udid="${DEVICE:-}"
@@ -32,11 +36,11 @@ fi
 xcrun simctl bootstatus "$udid" >/dev/null 2>&1 || true
 
 info "building (iphonesimulator)"
-xcodebuild -project src/ui/ios/SnackPilot.xcodeproj -scheme SnackPilot \
+xcodebuild -project src/ui-cmp/iosApp/SnackPilot.xcodeproj -scheme SnackPilot \
   -sdk iphonesimulator -destination "id=$udid" \
-  -derivedDataPath src/ui/ios/build CODE_SIGNING_ALLOWED=NO build
+  -derivedDataPath src/ui-cmp/iosApp/build CODE_SIGNING_ALLOWED=NO build
 
-app="src/ui/ios/build/Build/Products/Debug-iphonesimulator/SnackPilot.app"
+app="src/ui-cmp/iosApp/build/Build/Products/Debug-iphonesimulator/SnackPilot.app"
 [[ -d "$app" ]] || die "built .app not found at $app"
 
 info "installing + launching"

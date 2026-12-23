@@ -22,6 +22,13 @@ Cross-references (do not restate here):
 Platform scope: v2 targets **iOS and Android only**. v1 additionally had web and
 Tauri-desktop targets; every desktop/web-only branch below is marked **Dropped in v2**.
 
+On Apple devices, the UI follows Apple's Human Interface Guidelines and native design
+language. Use the system's native Liquid Glass material for appropriate navigation and
+controls on supported OS versions; a translucent fill or custom gradient is not a
+substitute. On older supported versions, use an appropriate native system material.
+Where the v1 visual recipe below conflicts with this rule, the native Apple design takes
+precedence; preserve the specified app behavior and content.
+
 ---
 
 ## 1. Screen inventory & navigation graph
@@ -106,8 +113,15 @@ Tab icons (Ionicons glyph names, outline when inactive / filled when active)
 
 Active icon/label color: `colors.primary`; inactive: `colors.textTertiary`.
 
-### 2.1 iOS: floating glass pill ("GlassTabBar")
+### 2.1 iOS: tab navigation
 
+Use native Liquid Glass for the tab bar on supported iOS versions and follow Apple's
+platform design language and accessibility conventions. Use a native system-material
+fallback on older supported versions. Retain the four tabs, their destinations and
+selection behavior; native presentation takes precedence over the historical visual
+recipe below.
+
+**Historical v1 visual recipe (superseded where it conflicts with the above):**
 (v1: src/app/app/(tabs)/_layout.tsx:18-128, 186-196)
 
 A custom floating pill replaces the system tab bar. **Icons only — no labels.**
@@ -672,12 +686,12 @@ One card per menu item. Base: `cardSurface` style (§7), padding 16, marginBotto
 Inputs: the item, `isSelected` (pending order), `ordered`, `isPendingCancel`
 (marked for cancellation), and an `onToggle` callback.
 
-**Interactivity rule** (v1: MenuCard.tsx:20-25): the card is tappable iff
-`ordered || (item.available && !orderingCutoff(item.day))`. Ordering cutoff: menu day
-is in the past, or is today and current Vienna time (Europe/Vienna) ≥ 09:00
-(v1: src/app/src-rn/utils/dateUtils.ts:94-99). Tapping toggles selection (selects
-for ordering, or marks/unmarks an ordered item for cancellation —
-03-features/menus).
+**Interactivity rule:** after the cutoff, a card cannot start an order or cancellation.
+A pending choice may still be removed. Before cutoff, an ordered or available card is
+tappable. Cutoff means a past menu day, or today at or after 09:00 Europe/Vienna
+(v1: src/app/src-rn/utils/dateUtils.ts:94-99). Tapping toggles selection for ordering
+or cancellation (03-features/menus). The v1 client allowed ordered cards to remain
+tappable after cutoff; this is superseded by the backend's cancellation deadline.
 
 **Visual states** (applied in this order, later wins; v1: MenuCard.tsx:29-35):
 

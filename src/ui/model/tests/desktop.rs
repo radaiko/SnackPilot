@@ -929,8 +929,15 @@ fn settings_containment_never_pushes_twice_or_mutates() {
 /// @req REQ-UI-11
 fn escape_precedence_preserves_pending() {
     let (model, fake) = demo_model("escape");
-    let day = model.state().selected_day.clone().unwrap();
-    let item = item_in(&model, &day, MenuCategory::Menu1);
+    let state = model.state();
+    let snap = state.menu_snapshot.as_ref().unwrap();
+    let day = snap.available_dates.last().cloned().unwrap();
+    let item = snap
+        .items
+        .iter()
+        .find(|i| i.day == day && i.category == MenuCategory::Menu1 && (i.available || i.ordered))
+        .cloned()
+        .unwrap();
     let key = menu_key(&item);
     model.toggle(&item);
     assert!(model.has_pending_changes());

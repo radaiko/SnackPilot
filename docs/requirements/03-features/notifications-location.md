@@ -4,7 +4,7 @@
 
 The user saves their company (office) coordinates once; the app then monitors a single 500 m
 geofence around them. Arriving at the office without having ordered today's lunch produces a local
-notification at 08:45 Vienna time: `Du bist im Büro, hast aber noch nicht bestellt!`. Leaving the
+notification at 08:45 Vienna time (or immediately for an entry through 08:50): `Du bist im Büro, hast aber noch nicht bestellt!`. Leaving the
 office retracts it. The saved location itself is the on/off switch — there is no separate enable
 toggle (v1: docs/plans/2026-02-24-location-notifications-design.md:69). Purely client-side: no HTTP
 requests of its own. Mobile-only in v1 (iOS + Android); web/desktop had no-op stubs, dropped in v2.
@@ -183,13 +183,15 @@ v1: src/app/src-rn/utils/constants.ts:34-35). Fixed — no user-configurable tim
 
 | Vienna time at Enter | Behavior | Returns |
 |---|---|---|
-| ≥ 14:00 | Skip entirely — "too late in the day" | `false` |
-| < 08:45 | Schedule a date-triggered local notification at `now + (targetMin − currentMin)` minutes (fires at 08:45:ss, seconds inherited from the scheduling instant) | `true` |
-| ≥ 08:45 and < 14:00 | Fire immediately (`trigger: null`) | `true` |
+| before target − 5 minutes (default before 08:40) | Skip entirely — outside the entry window | `false` |
+| target − 5 minutes through before target (default 08:40–08:44) | Schedule a date-triggered local notification at the exact target time, with seconds and milliseconds zero | `true` |
+| target through target + 5 minutes (default 08:45–08:50) | Fire immediately (`trigger: null`) | `true` |
+| after target + 5 minutes (default 08:51 onward) | Skip entirely — outside the entry window | `false` |
 
-Boundary values locked by tests: 10:00 → immediate; 14:01 → skip; 8:00 → scheduled
-(v1: src/app/src-rn/__tests__/utils/notificationService.test.ts:322-364). Exactly 14:00
-(`currentMin >= 14 * 60`) skips.
+Boundary values locked by tests: 08:39 → skip; 08:40 → scheduled for 08:45; 08:45 → immediate;
+08:50 → immediate; 08:51 → skip; 10:00 → skip; 14:01 → skip. For a configurable
+target the same window applies relative to the target (for example 06:55–07:05 for a
+07:00 target, with 06:54 and 07:06 skipping).
 
 ### Dedupe and retraction
 
@@ -209,9 +211,10 @@ Boundary values locked by tests: 10:00 → immediate; 14:01 → skip; 8:00 → s
 - **Not retracted** when the user orders outside the app (other device / website) and never
   refreshes: the Enter-time snapshot of the cached orders decides, and only paths 1-3 can cancel
   afterwards. Also, cancelling by identifier only removes a *pending* notification — once fired
-  (immediate path, or after 08:45) it stays in the notification tray.
-- Nothing is date-scoped: an Enter event always targets *today's* 08:45 (the ≥14:00 guard prevents
-  evening arrivals from scheduling anything, and an overnight stay produces no new Enter event).
+  it stays in the notification tray.
+- Nothing is date-scoped: an Enter event always targets *today's* configured reminder time (the
+  target + 5 minute window prevents later arrivals from producing a notice, and an overnight stay
+  produces no new Enter event).
 
 ## 6. Cross-feature interactions
 
@@ -368,7 +371,7 @@ search). The battery-relevant behavior is implicit in the shipped design and mus
 1. **No 08:45 scheduled check exists.** The design doc specifies a daily "scheduled check at
    8:45am Europe/Vienna" evaluating a 2×2 (at company × ordered) table
    (v1: docs/plans/2026-02-24-location-notifications-design.md:30-39). Shipped code instead
-   **pre-schedules on geofence Enter** (with immediate-fire and 14:00 cutoff rules, §5), and the
+   **pre-schedules on geofence Enter** (with the target + 5 minute entry window, §5), and the
    "ordered but not at office" row became the separate cancel-reminder feature — with different
    text (`Du hast heute bestellt, bist aber nicht im Büro. Stornieren?` vs the design's
    `Du hast heute bestellt, bist aber nicht im Büro!`), a `data.screen` payload, and a 09:00

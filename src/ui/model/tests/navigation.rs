@@ -123,23 +123,6 @@ fn demo_model(tag: &str) -> (AppModel, Arc<FakePlatform>) {
     (model, fake)
 }
 
-fn first_item(model: &AppModel) -> snackpilot_core::domain::MenuItem {
-    let day = model
-        .state()
-        .selected_day
-        .clone()
-        .expect("demo day selected");
-    model
-        .state()
-        .menu_snapshot
-        .clone()
-        .expect("menus loaded")
-        .items
-        .into_iter()
-        .find(|i| i.day == day)
-        .expect("demo day has items")
-}
-
 #[test]
 /// @req REQ-UI-04
 fn active_tab_activation_is_a_no_op() {
@@ -177,7 +160,15 @@ fn active_tab_activation_is_a_no_op() {
 /// @req REQ-UI-04
 fn switching_tabs_resets_the_departing_tab() {
     let (model, _fake) = demo_model("tab-reset");
-    let item = first_item(&model);
+    let snap = model.state().menu_snapshot.clone().expect("menus loaded");
+    let day = snap.available_dates.last().cloned().unwrap();
+    model.select_day(&day);
+    let item = snap
+        .items
+        .iter()
+        .find(|i| i.day == day && (i.available || i.ordered))
+        .cloned()
+        .unwrap();
     let key = menu_key(&item);
 
     model.toggle(&item);

@@ -1,0 +1,5 @@
+<resources>
+    <!-- Night twin of values/themes.xml: the window backdrop before Compose's first frame follows
+         the system appearance instead of flashing white. -->
+    <style name="Theme.SnackPilotCmp" parent="android:Theme.Material.NoActionBar" />
+</resources>

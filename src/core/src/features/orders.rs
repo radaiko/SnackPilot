@@ -5,9 +5,10 @@
 //! `fetch_orders` after a successful fetch (Phase 1e; notifications-daily-reminder §2 trigger 2,
 //! notifications-location §5 retraction path 2) and are returned as commands for the shell to
 //! deliver — errors there never affect orders state.
-use crate::datetime::{vienna_date_key, Clock};
+use crate::datetime::{is_ordering_cutoff, local_date_key, vienna_date_key, Clock};
 use crate::domain::{OrderedMenu, OrdersSplit};
 use crate::error::CoreResult;
+use crate::features::menus::ORDERING_CUTOFF_MESSAGE;
 use crate::features::AnalyticsSink;
 use crate::gourmet::provider::GourmetProvider;
 use crate::notify::cancel_reminder::check_cancel_reminder;
@@ -17,6 +18,9 @@ use crate::storage::{cache, Kv};
 use chrono::{Local, TimeZone};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+
+/// Non-Error cancellation failure fallback (orders.md §6.2/§8).
+const CANCEL_FAILED_MESSAGE: &str = "Bestellung konnte nicht storniert werden";
 
 pub struct OrderStore {
     gourmet: Arc<GourmetProvider>,
@@ -111,7 +115,7 @@ impl OrderStore {
         let today = vienna_date_key(self.clock.now_epoch_ms());
         if orders
             .iter()
-            .any(|o| vienna_date_key(o.date_epoch_ms) == today)
+            .any(|o| local_date_key(o.date_epoch_ms) == today)
         {
             commands.push(NotificationCommand::CancelPending {
                 id: GEOFENCE_REMINDER_ID.to_string(),
@@ -162,45 +166,110 @@ impl OrderStore {
         Ok(())
     }
 
+    /// Split requested positions into cancellable targets (id + local calendar date key),
+    /// cutoff-blocked IDs, and IDs missing from the loaded order list. Order dates are parsed
+    /// as device-local midnight, so recover their calendar day via local date, not Vienna.
+    /// Missing IDs cannot have their date checked, so they fail closed without claiming a cutoff.
+    fn filter_cancellations(
+        &self,
+        position_ids: Vec<String>,
+    ) -> (Vec<(String, String)>, bool, bool) {
+        let orders = self.orders.lock().unwrap();
+        let mut eligible = Vec::new();
+        let mut blocked = false;
+        let mut unknown = false;
+        for position_id in position_ids {
+            match orders.iter().find(|o| o.position_id == position_id) {
+                Some(order) => {
+                    let date_key = local_date_key(order.date_epoch_ms);
+                    if is_ordering_cutoff(self.clock.as_ref(), &date_key) {
+                        blocked = true;
+                    } else {
+                        eligible.push((position_id, date_key));
+                    }
+                }
+                None => unknown = true,
+            }
+        }
+        (eligible, blocked, unknown)
+    }
+
     /// §6.2 — cancel one position: mark cancelling, call the API, re-fetch, clear marker.
     pub async fn cancel_order(&self, position_id: String) -> CoreResult<()> {
         *self.cancelling_id.lock().unwrap() = Some(position_id.clone());
         *self.error.lock().unwrap() = None;
-        let result = self.gourmet.cancel_orders(vec![position_id]).await;
-        *self.cancelling_id.lock().unwrap() = None;
-        match result {
-            Ok(()) => {
-                self.emit_cancelled(1);
-                self.fetch_orders().await?;
-                Ok(())
-            }
-            Err(e) => {
-                *self.error.lock().unwrap() = Some(e.user_message());
-                Ok(())
-            }
+        let (targets, mut blocked, unknown) = self.filter_cancellations(vec![position_id]);
+        if targets.is_empty() {
+            *self.cancelling_id.lock().unwrap() = None;
+            *self.error.lock().unwrap() = Some(if blocked {
+                ORDERING_CUTOFF_MESSAGE.to_string()
+            } else {
+                CANCEL_FAILED_MESSAGE.to_string()
+            });
+            return Ok(());
         }
+        let outcome = self.gourmet.cancel_orders(targets).await;
+        *self.cancelling_id.lock().unwrap() = None;
+        blocked |= !outcome.blocked.is_empty();
+        let count = outcome.cancelled.len();
+        if count > 0 {
+            self.emit_cancelled(count);
+            self.fetch_orders().await?;
+        }
+        let cancellation_error = if let Some(e) = outcome.error {
+            Some(e.user_message())
+        } else if blocked {
+            Some(ORDERING_CUTOFF_MESSAGE.to_string())
+        } else if unknown {
+            Some(CANCEL_FAILED_MESSAGE.to_string())
+        } else {
+            None
+        };
+        if cancellation_error.is_some() {
+            *self.error.lock().unwrap() = cancellation_error;
+        }
+        Ok(())
     }
 
     /// §6.1 batch — cancel several positions in ONE edit-mode session (the "week of holiday" case).
     /// Far cheaper + safer than N single cancels (one enter/exit, not N). No-op on an empty list.
+    /// Cutoff-blocked positions are filtered individually; eligible positions still submit.
     pub async fn cancel_orders(&self, position_ids: Vec<String>) -> CoreResult<()> {
         if position_ids.is_empty() {
             return Ok(());
         }
         *self.error.lock().unwrap() = None;
-        let count = position_ids.len();
-        let result = self.gourmet.cancel_orders(position_ids).await;
-        match result {
-            Ok(()) => {
-                self.emit_cancelled(count);
-                self.fetch_orders().await?;
-                Ok(())
-            }
-            Err(e) => {
-                *self.error.lock().unwrap() = Some(e.user_message());
-                Ok(())
-            }
+        let (targets, mut blocked, unknown) = self.filter_cancellations(position_ids);
+        if targets.is_empty() {
+            *self.error.lock().unwrap() = if blocked {
+                Some(ORDERING_CUTOFF_MESSAGE.to_string())
+            } else if unknown {
+                Some(CANCEL_FAILED_MESSAGE.to_string())
+            } else {
+                None
+            };
+            return Ok(());
         }
+        let outcome = self.gourmet.cancel_orders(targets).await;
+        blocked |= !outcome.blocked.is_empty();
+        let count = outcome.cancelled.len();
+        if count > 0 {
+            self.emit_cancelled(count);
+            self.fetch_orders().await?;
+        }
+        let cancellation_error = if let Some(e) = outcome.error {
+            Some(e.user_message())
+        } else if blocked {
+            Some(ORDERING_CUTOFF_MESSAGE.to_string())
+        } else if unknown {
+            Some(CANCEL_FAILED_MESSAGE.to_string())
+        } else {
+            None
+        };
+        if cancellation_error.is_some() {
+            *self.error.lock().unwrap() = cancellation_error;
+        }
+        Ok(())
     }
 
     /// §7 — upcoming (`date >= today`) / past (`date < today`) at device-local midnight.
@@ -234,13 +303,23 @@ mod tests {
     use super::*;
     use crate::datetime::{FixedClock, SystemClock};
     use crate::domain::Credentials;
+    use crate::features::AnalyticsSink;
     use crate::gourmet::api::GourmetApi;
-    use crate::http::{CapturingTransport, HttpResponse};
+    use crate::http::{CapturingTransport, HttpResponse, RequestBody};
     use crate::notify::{CANCEL_REMINDER_ID, DAILY_REMINDER_ID, GEOFENCE_REMINDER_ID};
     use crate::storage::MemoryKv;
+    use std::sync::Mutex as StdMutex;
 
     fn vienna_ms(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> i64 {
         chrono_tz::Europe::Vienna
+            .with_ymd_and_hms(y, mo, d, h, mi, 0)
+            .single()
+            .unwrap()
+            .timestamp_millis()
+    }
+
+    fn local_ms(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> i64 {
+        Local
             .with_ymd_and_hms(y, mo, d, h, mi, 0)
             .single()
             .unwrap()
@@ -255,6 +334,8 @@ mod tests {
     const G_LOGIN_PAGE: &str = include_str!("../../tests/fixtures/gourmet/login-page.html");
     const G_LOGIN_OK: &str = include_str!("../../tests/fixtures/gourmet/login-success.html");
     const ORDERS_PAGE: &str = include_str!("../../tests/fixtures/gourmet/orders-page.html");
+    const ORDERS_EDIT: &str =
+        include_str!("../../tests/fixtures/gourmet/orders-page-edit-mode.html");
 
     fn ok(body: &str) -> HttpResponse {
         HttpResponse {
@@ -267,7 +348,12 @@ mod tests {
     async fn logged_in_gourmet(t: &Arc<CapturingTransport>) -> Arc<GourmetProvider> {
         t.queue_response(ok(G_LOGIN_PAGE));
         t.queue_response(ok(G_LOGIN_OK));
-        let api = Arc::new(GourmetApi::new(t.clone()));
+        let api = Arc::new(GourmetApi::with_clock(
+            t.clone(),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 8, 0),
+            }),
+        ));
         api.login(Credentials {
             username: "u".into(),
             password: "p".into(),
@@ -462,6 +548,35 @@ mod tests {
         );
     }
 
+    /// REQ-NTF-02: the geofence retract compares the order's local calendar day against
+    /// Vienna-today. Local 23:30 on 10.02 is 11.02 in Vienna but still an order for today.
+    // @req REQ-NTF-02
+    #[tokio::test]
+    async fn post_fetch_geofence_retract_uses_order_local_calendar_date() {
+        let t = Arc::new(CapturingTransport::new());
+        let g = gp(Arc::new(GourmetApi::new(t.clone())));
+        let store = OrderStore::new(
+            g,
+            Arc::new(MemoryKv::new()),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 8, 0),
+            }),
+        );
+        let order_ms = local_ms(2026, 2, 10, 23, 30);
+        assert_eq!(local_date_key(order_ms), "2026-02-10");
+        assert_eq!(vienna_date_key(order_ms), "2026-02-11");
+
+        let cmds = store.post_fetch_notifications(&[order("POS-001", order_ms)]);
+
+        assert!(
+            cmds.iter().any(|c| matches!(
+                c,
+                NotificationCommand::CancelPending { id } if id == GEOFENCE_REMINDER_ID
+            )),
+            "expected local-today order to retract geofence notice, got {cmds:?}"
+        );
+    }
+
     /// REQ-NTF-02: with no order for Vienna-today the fetch must NOT retract the geofence
     /// notice. Clock on 2026-02-09: ORDERS_PAGE holds orders only for 10.–12.02.2026.
     // @req REQ-NTF-02
@@ -586,5 +701,240 @@ mod tests {
         let past: Vec<_> = split.past.iter().map(|o| o.position_id.as_str()).collect();
         assert!(up.contains(&"future") && up.contains(&"today"));
         assert_eq!(past, ["yesterday"]);
+    }
+
+    #[derive(Default)]
+    struct RecordingAnalytics {
+        events: StdMutex<Vec<(String, HashMap<String, String>)>>,
+    }
+
+    impl AnalyticsSink for RecordingAnalytics {
+        fn track(&self, event: String, props: HashMap<String, String>) {
+            self.events.lock().unwrap().push((event, props));
+        }
+    }
+
+    fn order(id: &str, date_epoch_ms: i64) -> OrderedMenu {
+        OrderedMenu {
+            position_id: id.into(),
+            eating_cycle_id: String::new(),
+            date_epoch_ms,
+            title: "MENÜ I".into(),
+            subtitle: String::new(),
+            approved: true,
+        }
+    }
+
+    fn cancelled_counts(analytics: &RecordingAnalytics) -> Vec<String> {
+        analytics
+            .events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(event, _)| event == "order.cancelled")
+            .map(|(_, props)| props["count"].clone())
+            .collect()
+    }
+
+    /// @req REQ-SCR-02
+    /// Order dates are parsed as device-local midnight, so the cutoff must key off the
+    /// order's local calendar day. Device-local 23:30 on 10.02 is already 11.02 in Vienna;
+    /// at 09:30 Vienna the order for local-today is cutoff-blocked and must not be sent.
+    #[tokio::test]
+    async fn cancel_cutoff_uses_order_local_calendar_date() {
+        let order_ms = local_ms(2026, 2, 10, 23, 30);
+        assert_eq!(local_date_key(order_ms), "2026-02-10");
+        assert_eq!(vienna_date_key(order_ms), "2026-02-11");
+
+        let t = Arc::new(CapturingTransport::new());
+        let g = logged_in_gourmet(&t).await;
+        let before = t.requests().len();
+        let store = OrderStore::new(
+            g,
+            Arc::new(MemoryKv::new()),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 9, 30),
+            }),
+        );
+        *store.orders.lock().unwrap() = vec![order("POS-001", order_ms)];
+
+        store.cancel_order("POS-001".into()).await.unwrap();
+
+        assert_eq!(
+            t.requests().len(),
+            before,
+            "cutoff-blocked local-today order must not hit transport"
+        );
+        assert_eq!(store.error().as_deref(), Some(ORDERING_CUTOFF_MESSAGE));
+    }
+
+    /// @req REQ-SCR-02
+    #[tokio::test]
+    async fn single_cancel_at_cutoff_makes_no_request_and_reports_cutoff() {
+        let t = Arc::new(CapturingTransport::new());
+        let g = logged_in_gourmet(&t).await;
+        let before = t.requests().len();
+        let analytics = Arc::new(RecordingAnalytics::default());
+        let store = OrderStore::new(
+            g,
+            Arc::new(MemoryKv::new()),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 9, 0),
+            }),
+        )
+        .with_analytics(analytics.clone());
+        *store.orders.lock().unwrap() = vec![order("POS-001", vienna_ms(2026, 2, 10, 12, 0))];
+
+        store.cancel_order("POS-001".into()).await.unwrap();
+
+        assert_eq!(
+            t.requests().len(),
+            before,
+            "blocked cancel must not hit transport"
+        );
+        assert_eq!(store.error().as_deref(), Some(ORDERING_CUTOFF_MESSAGE));
+        assert!(cancelled_counts(&analytics).is_empty());
+        assert!(store.cancelling_id().is_none());
+    }
+
+    /// @req REQ-SCR-02
+    #[tokio::test]
+    async fn successful_cancel_followed_by_failed_refresh_keeps_error() {
+        let t = Arc::new(CapturingTransport::new());
+        let g = logged_in_gourmet(&t).await;
+        let store = OrderStore::new(
+            g,
+            Arc::new(MemoryKv::new()),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 8, 0),
+            }),
+        );
+        *store.orders.lock().unwrap() = vec![order("POS-001", vienna_ms(2026, 2, 10, 8, 0))];
+        t.queue_response(ok(ORDERS_EDIT));
+        t.queue_response(ok(""));
+        store.cancel_order("POS-001".into()).await.unwrap();
+        assert!(
+            store.error().is_some(),
+            "refresh failure must remain visible"
+        );
+    }
+
+    /// @req REQ-SCR-02
+    #[tokio::test]
+    async fn single_cancel_before_0900_is_sent() {
+        let t = Arc::new(CapturingTransport::new());
+        let g = logged_in_gourmet(&t).await;
+        let analytics = Arc::new(RecordingAnalytics::default());
+        let store = OrderStore::new(
+            g,
+            Arc::new(MemoryKv::new()),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 8, 59),
+            }),
+        )
+        .with_analytics(analytics.clone());
+        *store.orders.lock().unwrap() = vec![order("POS-001", vienna_ms(2026, 2, 10, 12, 0))];
+        t.queue_response(ok(ORDERS_EDIT)); // cancel form
+        t.queue_response(ok("<html>cancelled</html>")); // cancel POST
+        t.queue_response(ok(ORDERS_PAGE)); // re-fetch
+
+        store.cancel_order("POS-001".into()).await.unwrap();
+
+        assert!(store.error().is_none(), "{:?}", store.error());
+        assert_eq!(cancelled_counts(&analytics), ["1"]);
+        assert!(t
+            .requests()
+            .iter()
+            .any(|r| r.url == crate::gourmet::GOURMET_CANCEL_POSITION_URL));
+    }
+
+    /// @req REQ-SCR-02
+    #[tokio::test]
+    async fn single_cancel_with_unknown_position_is_blocked() {
+        let t = Arc::new(CapturingTransport::new());
+        let g = logged_in_gourmet(&t).await;
+        let before = t.requests().len();
+        let store = OrderStore::new(
+            g,
+            Arc::new(MemoryKv::new()),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 8, 0),
+            }),
+        );
+        store.cancel_order("missing".into()).await.unwrap();
+        assert_eq!(t.requests().len(), before);
+        assert_eq!(
+            store.error().as_deref(),
+            Some("Bestellung konnte nicht storniert werden")
+        );
+    }
+
+    /// @req REQ-SCR-02
+    #[tokio::test]
+    async fn mixed_batch_cancel_submits_future_only_and_keeps_cutoff_error() {
+        let t = Arc::new(CapturingTransport::new());
+        let g = logged_in_gourmet(&t).await;
+        let analytics = Arc::new(RecordingAnalytics::default());
+        let store = OrderStore::new(
+            g,
+            Arc::new(MemoryKv::new()),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 9, 0),
+            }),
+        )
+        .with_analytics(analytics.clone());
+        *store.orders.lock().unwrap() = vec![
+            order("POS-001", vienna_ms(2026, 2, 10, 12, 0)), // today, blocked
+            order("POS-002", vienna_ms(2026, 2, 11, 12, 0)), // future, open
+        ];
+        t.queue_response(ok(ORDERS_EDIT)); // cancel form lookup
+        t.queue_response(ok("<html>cancelled</html>")); // POS-002 cancel POST
+        t.queue_response(ok(ORDERS_PAGE)); // re-fetch
+
+        store
+            .cancel_orders(vec!["POS-001".into(), "POS-002".into()])
+            .await
+            .unwrap();
+
+        let cancel_posts: Vec<_> = t
+            .requests()
+            .into_iter()
+            .filter(|r| r.url == crate::gourmet::GOURMET_CANCEL_POSITION_URL)
+            .collect();
+        assert_eq!(
+            cancel_posts.len(),
+            1,
+            "only the future position is submitted"
+        );
+        match &cancel_posts[0].body {
+            Some(RequestBody::Form(fields)) => assert_eq!(fields[0].1, "POS-002"),
+            other => panic!("expected form body, got {other:?}"),
+        }
+        assert_eq!(cancelled_counts(&analytics), ["1"]);
+        assert_eq!(store.error().as_deref(), Some(ORDERING_CUTOFF_MESSAGE));
+    }
+
+    /// @req REQ-SCR-02
+    #[tokio::test]
+    async fn batch_cancel_all_blocked_sends_nothing() {
+        let t = Arc::new(CapturingTransport::new());
+        let g = logged_in_gourmet(&t).await;
+        let before = t.requests().len();
+        let analytics = Arc::new(RecordingAnalytics::default());
+        let store = OrderStore::new(
+            g,
+            Arc::new(MemoryKv::new()),
+            Arc::new(FixedClock {
+                epoch_ms: vienna_ms(2026, 2, 10, 9, 0),
+            }),
+        )
+        .with_analytics(analytics.clone());
+        *store.orders.lock().unwrap() = vec![order("POS-001", vienna_ms(2026, 2, 10, 12, 0))];
+
+        store.cancel_orders(vec!["POS-001".into()]).await.unwrap();
+
+        assert_eq!(t.requests().len(), before);
+        assert_eq!(store.error().as_deref(), Some(ORDERING_CUTOFF_MESSAGE));
+        assert!(cancelled_counts(&analytics).is_empty());
     }
 }

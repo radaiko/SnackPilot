@@ -1,0 +1,58 @@
+appId: dev.radaiko.gourmetclient
+---
+# Test-only build: the login-free synthetic reminder panel validates the production geofence
+# decision with fixed Vienna times. No live orders, no credentials, no saved location.
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn:
+    text: "Erlauben"
+    optional: true
+- tapOn:
+    text: "Don't Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Synthetischer Erinnerungstest"
+    timeout: 20000
+- takeScreenshot: synthetic-idle
+
+# 1. No saved location at 08:45: the bridge must not emit a location notification.
+- tapOn: "Kein Standort · 08:45 → kein Hinweis"
+- extendedWaitUntil:
+    visible: "08:45 · Standort nicht gesetzt · Kein Standort-Hinweis"
+    timeout: 8000
+- takeScreenshot: synthetic-no-location-0845
+
+# 2. Location set, 08:39: before the window, no notification.
+- tapOn: "Standort · 08:39 → kein Hinweis"
+- extendedWaitUntil:
+    visible: "08:39 · Standort gesetzt · Kein Standort-Hinweis"
+    timeout: 8000
+- takeScreenshot: synthetic-early-entry-0839
+
+# 3. Location set, 08:40: scheduled; the test build compresses the wait to 10 seconds.
+# Delivery is verified from simulator screenshots: Maestro's iOS hierarchy only exposes
+# the app process, not SpringBoard notification banners.
+- tapOn: "Standort · 08:40 → geplant für 08:45"
+- extendedWaitUntil:
+    visible: "08:40 · Standort gesetzt · Standort-Hinweis für 08:45 geplant.*"
+    timeout: 8000
+- takeScreenshot: synthetic-scheduled-requested
+- tapOn: "Test-Hinweise löschen"
+
+# 4. Location set, 08:45: inside the window, immediate notification.
+- tapOn: "Standort · 08:45 → sofort"
+- extendedWaitUntil:
+    visible: "08:45 · Standort gesetzt · Standort-Hinweis sofort ausgelöst.*"
+    timeout: 8000
+- takeScreenshot: synthetic-immediate-0845
+- tapOn: "Test-Hinweise löschen"
+
+# 5. Location set, 08:51: after the 08:50 window end, no notification.
+- tapOn: "Standort · 08:51 → kein Hinweis"
+- extendedWaitUntil:
+    visible: "08:51 · Standort gesetzt · Kein Standort-Hinweis"
+    timeout: 8000
+- takeScreenshot: synthetic-late-entry-0851
