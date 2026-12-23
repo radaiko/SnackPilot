@@ -20,8 +20,8 @@ val debugBuildRequested = gradle.startParameter.taskNames.any { it.endsWith("Deb
 val syntheticReminderTest =
     providers.gradleProperty("syntheticReminderTest").orNull == "true" && debugBuildRequested
 
-fun registerBridgeBuild(name: String, outDir: File, release: Boolean, synthetic: Boolean) =
-    tasks.registering(Exec::class) {
+fun registerBridgeBuild(name: String, outDir: File, release: Boolean, synthetic: Boolean): TaskProvider<Exec> =
+    tasks.register<Exec>(name) {
         group = "build"
         description = "Cross-compile snackpilot-cmp-bridge into jniLibs (${if (release) "release" else "debug"})."
         inputs.property("syntheticReminderTest", synthetic)
@@ -52,11 +52,12 @@ fun registerBridgeBuild(name: String, outDir: File, release: Boolean, synthetic:
         commandLine(cmd)
     }
 
-val buildBridgeDebug by registerBridgeBuild("buildBridgeDebug", debugJniLibs, release = false, synthetic = syntheticReminderTest)
-val buildBridgeRelease by registerBridgeBuild("buildBridgeRelease", releaseJniLibs, release = true, synthetic = false)
+val buildBridgeDebug = registerBridgeBuild("buildBridgeDebug", debugJniLibs, release = false, synthetic = syntheticReminderTest)
+val buildBridgeRelease = registerBridgeBuild("buildBridgeRelease", releaseJniLibs, release = true, synthetic = false)
 
-tasks.named("preDebugBuild") { dependsOn(buildBridgeDebug) }
-tasks.named("preReleaseBuild") { dependsOn(buildBridgeRelease) }
+// The variant pre-build tasks are created lazily by AGP, so match them instead of named().
+tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(buildBridgeDebug) }
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(buildBridgeRelease) }
 
 android {
     namespace = "dev.radaiko.gourmetclient.cmp.app"
