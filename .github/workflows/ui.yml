@@ -1,15 +1,18 @@
 name: ui
 
-# Verifies the gpui-kit UI workspace (snackpilot-model + snackpilot-app): formatting,
-# lints and the model tests, including the gpui dependency pins. The gpui app crate is
-# built by the platform jobs, not here (it needs system graphics libraries).
+# Checks the Compose port's shared code and the Rust model it sits on:
+# - bridge: the UniFFI bridge crate (fmt, clippy, tests) — the seam both shells call;
+# - model: the shared snackpilot-model crate (make ui-check), which owns the app rules;
+# - shared: the shared Compose/Kotlin module's desktop tests.
+#
+# The Android and iOS shells are built by android.yml and ios.yml.
 
 on:
   push:
     branches: [main]
-    paths: ["src/ui/**", ".github/workflows/ui.yml"]
+    paths: ["src/ui/**", "src/ui-cmp/**", ".github/workflows/ui.yml"]
   pull_request:
-    paths: ["src/ui/**", ".github/workflows/ui.yml"]
+    paths: ["src/ui/**", "src/ui-cmp/**", ".github/workflows/ui.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +22,36 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  check:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src/ui-cmp/bridge
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src/core/target
+            src/ui/target
+            src/ui-cmp/bridge/target
+          key: ${{ runner.os }}-cargo-bridge-${{ hashFiles('src/core/Cargo.lock', 'src/ui-cmp/bridge/Cargo.lock') }}
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Clippy (deny warnings)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --all-targets
+
+  model:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -31,19 +63,42 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
+            src/core/target
             src/ui/target
           key: ${{ runner.os }}-cargo-ui-${{ hashFiles('src/ui/Cargo.lock') }}
 
       - name: UI check
         run: make ui-check
 
-  # The gpui app crate needs the host graphics libraries; the macOS runner has
-  # them, the Linux runner does not.
-  app-check:
-    runs-on: macos-26
-    timeout-minutes: 30
+  shared:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Compile the gpui app crate for the host
-        run: cargo check -p snackpilot-app
-        working-directory: src/ui
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Cache cargo and Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.gradle/caches
+            ~/.konan
+            src/core/target
+            src/ui/target
+            src/ui-cmp/bridge/target
+          key: ${{ runner.os }}-cmp-shared-${{ hashFiles('src/core/Cargo.lock', 'src/ui-cmp/bridge/Cargo.lock', 'src/ui-cmp/**/*.gradle.kts', 'src/ui-cmp/gradle/wrapper/gradle-wrapper.properties', 'src/ui-cmp/gradle.properties') }}
+
+      - name: Build the host bridge and generate the Kotlin bindings
+        run: bash tools/devops/cmp-bindings.sh kotlin
+
+      - name: Shared desktop tests
+        run: ./gradlew :shared:desktopTest --no-daemon
+        working-directory: src/ui-cmp

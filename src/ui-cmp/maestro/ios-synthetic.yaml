@@ -1,4 +1,4 @@
-appId: dev.radaiko.gourmetclient.cmp
+appId: dev.radaiko.gourmetclient
 ---
 # Test-only build: the login-free synthetic reminder panel validates the production geofence
 # decision with fixed Vienna times. No live orders, no credentials, no saved location.

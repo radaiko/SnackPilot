@@ -1,30 +1,43 @@
-# xcodegen spec for the port's iOS host. The framework is built by Gradle and linked statically;
-# `bootstrap.sh` points FRAMEWORK_DIR at the linked output before generating.
-name: CmpApp
+# xcodegen spec for the iOS host. The Kotlin framework is built by Gradle and linked statically,
+# with the Rust bridge archive; `bootstrap.sh` builds both before generating.
+# Mirrors the shipping project (src/ui/ios/project.yml): same bundle id, product name, version
+# settings, iPhone-only, portrait-only, Info.plist from this `info:` block and the privacy manifest.
+name: SnackPilot
 options:
   bundleIdPrefix: dev.radaiko.gourmetclient
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "17.0"
   createIntermediateGroups: true
 
+settings:
+  base:
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    SWIFT_VERSION: "5.0"
+
 targets:
-  CmpApp:
+  SnackPilot:
     type: application
     platform: iOS
     sources:
       - path: Sources
       - path: Assets.xcassets
+      - path: PrivacyInfo.xcprivacy
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: SnackPilot
-        CFBundleShortVersionString: "0.0.1"
-        CFBundleVersion: "1"
+        # Version numbers come from the build settings below, so `ship.sh` bumps the settings and
+        # the packaged Info.plist follows.
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
         CADisableMinimumFrameDurationOnPhone: true
         UILaunchScreen: {}
         # Purpose strings and background mode copied from the shipping project.yml (v1 parity).
         NSLocationWhenInUseUsageDescription: "SnackPilot nutzt deinen Standort, um deinen Firmenstandort zu speichern."
         NSLocationAlwaysAndWhenInUseUsageDescription: "SnackPilot nutzt deinen Standort, um dich an Bestellungen zu erinnern, wenn du im Büro bist."
+        # Region monitoring, and one background refresh for the reminder re-arm and the new-menu
+        # check (notifications-location §10).
         UIBackgroundModes:
           - location
           - fetch
@@ -32,8 +45,6 @@ targets:
           - dev.radaiko.gourmetclient.sync
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
     settings:
       configs:
         # The compile-time test gate requires DEBUG as well as SYNTHETIC_REMINDER_TEST, so a
@@ -41,21 +52,22 @@ targets:
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
       base:
-        # Interim bundle id while the port lives beside the shipping app.
-        PRODUCT_BUNDLE_IDENTIFIER: dev.radaiko.gourmetclient.cmp
-        CODE_SIGNING_REQUIRED: NO
+        # The shipping id: the Compose app replaces the gpui app in place, so the v1/gpui
+        # Keychain items (service `app:no-auth`) stay readable under the same signing identity.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.radaiko.gourmetclient
+        PRODUCT_NAME: SnackPilot
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "2.2.1"
+        CURRENT_PROJECT_VERSION: "46"
+        # Automatic signing, so the archive is signed here instead of needing an Organizer click:
+        # Xcode picks the team profile for a device build and regenerates it at export.
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: "555V4MNLK3"
         # Ad-hoc signing is simulator-only and is what fixes the Keychain: an unsigned binary
-        # gets SecItemAdd -34018 (errSecMissingEntitlement) on the simulator (see the shipping
-        # app's project.yml). No entitlements file is needed under ad-hoc signing.
+        # gets SecItemAdd -34018 (errSecMissingEntitlement) on the simulator. No entitlements
+        # file is needed under ad-hoc signing.
         "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "YES"
         "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
-        # Physical-device builds are signed automatically with the owner's team (the phone's
-        # UDID is registered in it; -allowProvisioningUpdates creates the profile for the .cmp
-        # App ID on first use).
-        DEVELOPMENT_TEAM: "555V4MNLK3"
-        CODE_SIGN_STYLE: Automatic
-        "CODE_SIGNING_REQUIRED[sdk=iphoneos*]": "YES"
-        "CODE_SIGNING_ALLOWED[sdk=iphoneos*]": "YES"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: "YES"
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-emerald AppIcon-berry AppIcon-golden AppIcon-ocean"

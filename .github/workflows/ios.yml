@@ -1,15 +1,16 @@
 name: ios
 
-# Builds the simulator app and smoke-launches it on a fresh simulator. The
-# signed .ipa for the App Store is still produced by `make ios-archive` on the
-# Mac; GitHub-hosted runners only carry the simulator build.
+# Builds the Compose iOS host (src/ui-cmp/iosApp) for the simulator and smoke-launches it on a
+# fresh simulator. The Rust bridge, its C header, the Kotlin/Native framework and the Xcode
+# project all come from the repo's bootstrap.sh. The signed .ipa for the App Store is produced
+# by ios-publish.yml on a tag; this workflow only covers the simulator build.
 
 on:
   push:
     branches: [main]
-    paths: ["src/core/**", "src/ui/**", ".github/workflows/ios.yml"]
+    paths: ["src/core/**", "src/ui/model/**", "src/ui-cmp/**", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["src/core/**", "src/ui/**", ".github/workflows/ios.yml"]
+    paths: ["src/core/**", "src/ui/model/**", "src/ui-cmp/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
 permissions:
@@ -22,9 +23,16 @@ env:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
 
       - name: Install the Rust simulator target
         run: rustup target add aarch64-apple-ios-sim
@@ -32,28 +40,31 @@ jobs:
       - name: Install xcodegen
         run: command -v xcodegen >/dev/null || brew install xcodegen
 
-      - name: Cache cargo
+      - name: Cache cargo, Gradle and Kotlin/Native
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            src/ui/target
-          key: ${{ runner.os }}-cargo-ios-${{ hashFiles('src/ui/Cargo.lock') }}
+            ~/.gradle/caches
+            ~/.konan
+            src/core/target
+            src/ui-cmp/bridge/target
+            src/ui-cmp/bridge/target-mac
+          key: ${{ runner.os }}-ios-${{ hashFiles('src/core/Cargo.lock', 'src/ui-cmp/bridge/Cargo.lock', 'src/ui-cmp/**/*.gradle.kts', 'src/ui-cmp/gradle/wrapper/gradle-wrapper.properties', 'src/ui-cmp/gradle.properties', 'src/ui-cmp/iosApp/project.yml') }}
 
-      - name: Build the core and generate the Xcode project
-        run: ./bootstrap.sh
-        working-directory: src/ui/ios
+      - name: Build the bridge, the framework and the Xcode project
+        run: bash src/ui-cmp/iosApp/bootstrap.sh
 
       - name: Build for the simulator
         run: |
-          xcodebuild -scheme SnackPilot -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
+          xcodebuild -project SnackPilot.xcodeproj -scheme SnackPilot -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
             -derivedDataPath build/ci CODE_SIGNING_ALLOWED=NO build
-        working-directory: src/ui/ios
+        working-directory: src/ui-cmp/iosApp
 
       - name: Smoke test on a simulator
-        working-directory: src/ui/ios
+        working-directory: src/ui-cmp/iosApp
         timeout-minutes: 20
         run: |
           set -euo pipefail
@@ -67,7 +78,7 @@ jobs:
           xcrun simctl boot "$udid"
           echo "== wait for boot (bounded)"
           # macOS has perl but no `timeout`; a wedged boot must fail here, not
-          # hold the job until its 50-minute limit.
+          # hold the job until its limit.
           perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl bootstatus "$udid" -b
           echo "== install"
           app=$(find build/ci/Build/Products -name '*.app' -maxdepth 2 | head -1)
@@ -91,4 +102,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ios-simulator
-          path: src/ui/ios/build/ci/smoke/
+          path: src/ui-cmp/iosApp/build/ci/smoke/

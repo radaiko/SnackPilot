@@ -22,7 +22,9 @@ fun MainViewController(syntheticReminderTest: Boolean): UIViewController {
         NSUserDomainMask,
         true,
     ).first() as String
-    val bridge = createBridge("$documents/cmp")
+    // Same directory the gpui app and v1 used (`Documents/snackpilot`), so an in-place update
+    // keeps the session, settings and caches.
+    val bridge = createBridge("$documents/snackpilot")
     return ComposeUIViewController {
         App(
             bridge = bridge,

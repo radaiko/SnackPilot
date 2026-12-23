@@ -20,7 +20,7 @@ cd "$CORE_DIR"
 case "$MODE" in
     kotlin)
         echo "▸ building the bridge (host) for the Kotlin bindings"
-        cd "$BRIDGE_DIR" && cargo build
+        cd "$BRIDGE_DIR" && cargo build --locked
         OUT="$UI_CMP/generated/uniffi"
         rm -rf "$OUT" && mkdir -p "$OUT"
         echo "▸ generating Kotlin bindings into $OUT"
@@ -40,6 +40,9 @@ case "$MODE" in
         rm -rf "$TMP" && mkdir -p "$TMP"
         echo "▸ generating the C header for the iOS shell"
         cd "$BRIDGE_DIR"
+        # uniffi-bindgen reads the host dylib, so build the crate first (a fresh clone has no
+        # target/debug yet; `cargo run` alone only builds the bin).
+        cargo build --locked
         cargo run --quiet --bin uniffi-bindgen -- generate \
             --library "$BRIDGE_DIR/target/debug/libsnackpilot_cmp_bridge.dylib" \
             --language swift --out-dir "$TMP"

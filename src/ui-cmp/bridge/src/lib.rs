@@ -8,6 +8,17 @@
 //! C ABI, where the JVM-oriented Kotlin bindings do not apply: one protocol, one parser, and the
 //! same bytes on both platforms. Serialization stays in Rust.
 
+#![allow(
+    // The UniFFI callback trait follows the model's HostPlatform::notify arity; the extern "C"
+    // entry points dereference their raw pointer arguments by FFI contract; the synthetic gate
+    // tests assert a compile-time constant on purpose; and clippy's module-order lint would
+    // otherwise force moving the FFI blocks that follow the test module.
+    clippy::too_many_arguments,
+    clippy::not_unsafe_ptr_arg_deref,
+    clippy::items_after_test_module,
+    clippy::assertions_on_constants
+)]
+
 use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::{Path, PathBuf};

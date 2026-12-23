@@ -46,6 +46,9 @@ tools/devops/.build-number
 .opencode/skills/ui-styling/
 # Port build artefacts (generated on the Mac or by Gradle; never committed)
 src/ui-cmp/iosApp/CmpApp.xcodeproj/
+src/ui-cmp/iosApp/SnackPilot.xcodeproj/
+src/ui-cmp/keystore.properties
+src/ui-cmp/*.jks
 src/ui-cmp/iosApp/build/
 src/ui-cmp/build/
 src/ui-cmp/shared/build/
