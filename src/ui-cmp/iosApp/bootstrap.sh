@@ -17,7 +17,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"   # src/ui-cmp/iosApp
 CMP="$(cd "$HERE/.." && pwd)"           # src/ui-cmp
 BRIDGE="$CMP/bridge"
-ROOT="$(cd "$CMP/.." && pwd)"           # repo root
+ROOT="$(cd "$CMP/../.." && pwd)"       # repo root
 
 export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"
 
