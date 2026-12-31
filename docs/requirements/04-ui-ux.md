@@ -33,6 +33,10 @@ precedence; preserve the specified app behavior and content.
 
 ## 1. Screen inventory & navigation graph
 
+> **REQ-SCR-10** — Anmeldung SHALL mean the existing Menüs/Bestellungen/Abrechnung gates, not a new route or credential surface. Gates SHALL keep exact current text, readable neutral hierarchy and a min48 outlined Einstellungen action selecting the existing tab. Pending authentication SHALL show a spinner rather than false signed-out text using authoritative UI-model lifecycle status. Cached authenticated content SHALL NOT be discarded merely for offline/refresh state.
+
+> **REQ-UI-03** — The app SHALL initialise gpui-kit once per process and mount exactly one root view. Backgrounding, resuming, rotation locks and Activity or scene recreation SHALL NOT create a second root or lose in-memory app state.
+
 v1 uses file-based routing (Expo Router). Structure (v1: src/app/app/_layout.tsx:95-106,
 src/app/app/(tabs)/_layout.tsx):
 
@@ -69,6 +73,8 @@ src/app/index.ts). Do not reproduce.
 
 ### 1.1 App bootstrap (root layout)
 
+> **REQ-SCR-09** — At launch the app SHALL show cached menus, orders and billing before any network call, auto-login saved credentials for both services (Ventopay first, without its own billing fetch), fetch the operator broadcast banner, and restore the geofence. Returning to the foreground SHALL refresh orders, billing and the broadcast without duplicate concurrent scrapes.
+
 On app start, in order (v1: src/app/app/_layout.tsx:30-107):
 
 1. Wrap the whole app in the analytics provider **only in release builds**; in dev
@@ -100,6 +106,8 @@ web `document.documentElement.style.colorScheme` sync (v1: src/app/app/_layout.t
 ---
 
 ## 2. Tab bar
+
+> **REQ-UI-04** — The app SHALL present the tabs Menüs, Bestellungen, Abrechnung and Einstellungen with the icons of `docs/requirements/04-ui-ux.md` §2. On iOS the bar SHALL be the icon-only floating pill; on Android a bottom bar with labels; on desktop the Android-style bar.
 
 Tab icons (Ionicons glyph names, outline when inactive / filled when active)
 (v1: src/app/app/(tabs)/_layout.tsx:11-16):
@@ -172,11 +180,15 @@ mobile behavior documented below is the `isWideLayout === false` path.
 
 ## 3. Screens
 
+> **REQ-UI-06** — The app SHALL ship its fonts and icons inside the binary or bundle and register them at startup, so no glyph depends on a system font. All user-facing text SHALL be the German strings of `04-ui-ux.md`, verbatim. Dates, numbers and currency SHALL use `de-AT` formatting.
+
 Common to all four tab screens: root container has `flex: 1`, background
 `colors.background`, and `paddingTop = safeAreaTopInset` (screens sit under the
 status bar; there is no nav header).
 
 ### 3.1 Menus tab (`index`, title "Menüs")
+
+> **REQ-SCR-01** — The Menüs tab SHALL behave as `docs/requirements/04-ui-ux.md` §3.1, §4.4 and §4.5 specify: day navigator, menu cards grouped by category, pending order and cancel toggles, the floating submit button with its three label forms, the order-progress banner, and the empty and error states. Ordering past the 09:00 Europe/Vienna cutoff SHALL be blocked using the core's decision.
 
 (v1: src/app/app/(tabs)/index.tsx)
 
@@ -266,6 +278,8 @@ then fetch orders. Details in 03-features/menus.
 
 ### 3.2 Orders tab (`orders`, title "Bestellungen")
 
+> **REQ-SCR-02** — The Bestellungen tab SHALL behave as `04-ui-ux.md` §3.2 and §4.6 specify: Kommende and Vergangene segments with counts, the unconfirmed-orders banner with "Bestätigen", the cancel confirmation dialog, multi-select batch cancellation, and one cancellation in flight at a time. Past-cutoff orders SHALL have their cancel control disabled.
+
 (v1: src/app/app/(tabs)/orders.tsx)
 
 **Auth gating**: any status except `authenticated` → centered `Anmeldung erforderlich`
@@ -318,6 +332,8 @@ hidden (`canCancel` requires `cancellingId === null`) and the affected card dims
 (v1: orders.tsx:135, 208-209; §4.6).
 
 ### 3.3 Billing tab (`billing`, title "Abrechnung")
+
+> **REQ-SCR-03** — The Abrechnung tab SHALL behave as `04-ui-ux.md` §3.3 and §4.7 specify: three month tabs, source chips Alle, Kantine and Automaten, a combined list sorted newest first, the Gesamt, Belege and Zuschuss summary, `de-AT` EUR formatting, inline errors, and pull-to-refresh that forces a fetch.
 
 (v1: src/app/app/(tabs)/billing.tsx)
 
@@ -378,6 +394,8 @@ vice versa; `Zuschuss` is zero when `Automaten` is selected (v1: billing.tsx:88-
 
 ### 3.4 Settings tab (`settings`, title "Einstellungen")
 
+> **REQ-SCR-04** — The Einstellungen tab SHALL show the rows, hints and Datenschutz link of `04-ui-ux.md` §3.4, and a dialog component SHALL provide the alert and confirm dialogs of §4.1 for every screen. Row hints SHALL follow live session and theme state.
+
 (v1: src/app/app/(tabs)/settings.tsx)
 
 A scrollable list (content padding 20, paddingBottom 100). On focus: track
@@ -411,6 +429,8 @@ Rows in mobile order (v1: settings.tsx:166-174):
    (v1: settings.tsx:138-149).
 
 ### 3.5 Kantine login screen (`kantine-login`)
+
+> **REQ-SCR-05** — The Kantine-Zugangsdaten screen SHALL behave as `04-ui-ux.md` §3.5: prefilled saved credentials, an empty-field alert, save before login, the "Speichern..." busy state, the success and failure alerts, and an Abmelden button that ends the session but keeps saved credentials.
 
 (v1: src/app/app/kantine-login.tsx)
 
@@ -459,6 +479,8 @@ Behavior:
 
 ### 3.6 Automaten login screen (`automaten-login`)
 
+> **REQ-SCR-06** — The Automaten-Zugangsdaten screen SHALL behave as `04-ui-ux.md` §3.6 with its own title, subtitle and messages, and a successful login SHALL load Automaten transactions into Abrechnung without a restart.
+
 (v1: src/app/app/automaten-login.tsx)
 
 Identical structure and behavior to §3.5 with these differences:
@@ -474,6 +496,8 @@ Identical structure and behavior to §3.5 with these differences:
   and failure alerts (v1: automaten-login.tsx:54-69).
 
 ### 3.7 Appearance screen (`appearance`)
+
+> **REQ-SCR-07** — The Darstellung screen SHALL behave as `04-ui-ux.md` §3.7: the Design options System, Hell and Dunkel and the five accent swatches filled with the light-mode colour, each applying immediately and persisting.
 
 (v1: src/app/app/appearance.tsx)
 
@@ -505,6 +529,8 @@ marginBottom 14):
    covers the accent → alternate-app-icon coupling).
 
 ### 3.8 Notifications screen (`notifications`)
+
+> **REQ-SCR-08** — The Benachrichtigungen screen SHALL behave as `04-ui-ux.md` §3.8: the Bestell-Erinnerung switch and the twelve time chips from 11:00 to 13:45, the company-location flow and its alerts, and the 12 or 24 hour notification log with its inactive, active and expired states and the mail action.
 
 (v1: src/app/app/notifications.tsx)
 
@@ -836,6 +862,8 @@ background; only a truly empty state shows a full-screen spinner (see
 
 ## 6. Interaction/animation constants
 
+> **REQ-UI-16** — Mobile controls SHALL provide non-overlapping44×44 targets, primary actions48 high, independent focus and fill-only pressed feedback. Long text SHALL wrap before clipping, dialogs SHALL keep actions reachable and resolve once, and measured navigation/dock clearance SHALL reveal the last record. Existing input, gesture and mutation guards SHALL remain authoritative; reduced motion SHALL remove travel without changing toast lifetime or events.
+
 | Constant | Value | Where |
 |---|---|---|
 | Day-swipe claim threshold | \|dx\| > 10 and \|dx\| > \|dy\| | Menus (v1: index.tsx:209-210) |
@@ -853,6 +881,8 @@ background; only a truly empty state shows a full-screen spinner (see
 ---
 
 ## 7. Platform style recipes
+
+> **REQ-UI-15** — Compact shared screens SHALL follow the Mobile Day Tray contracts in this change's design: three text roles, named spacing, readable derived ink, measured obstruction clearance and single-column caps. Base palette values and wide Desktop Ledger SHALL remain unchanged. Meaningful text SHALL meet4.5:1 and control/selection/focus boundaries3:1 against actual composited resting/pressed fills for all accents and appearances.
 
 (v1: src/app/src-rn/theme/platformStyles.ts)
 

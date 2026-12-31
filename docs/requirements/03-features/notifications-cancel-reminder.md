@@ -41,6 +41,8 @@ cancel reminder fires that day.** Nothing is ever scheduled for future days.
 
 ## 2. Decision logic — `checkCancelReminder()`
 
+> **REQ-NTF-03** — The core SHALL expose one headless order-sync check that reads the cached orders without any network request and returns the daily-reminder and cancel-reminder commands. The cancel-reminder decision SHALL require a saved company location. The FFI entry SHALL delegate to the orders store's implementation. Source: `notifications-daily-reminder.md` §2, `notifications-cancel-reminder.md` §2, §3, `05-platform-services.md` §4.2.
+
 Exact algorithm (v1: src/app/src-rn/utils/cancelReminderCheck.ts:22-36):
 
 1. Read the saved company location, `isAtCompany` and the in-memory `orders` array from the

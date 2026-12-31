@@ -28,6 +28,8 @@ behavior. Where a v1 file has a `.web.ts` sibling or a desktop/web code branch, 
 
 ### 1.1 What is stored, and under which keys
 
+> **REQ-PLT-01** — The app SHALL read and write the four credentials `gourmet_username`, `gourmet_password`, `ventopay_username` and `ventopay_password` through the native secure store at the exact coordinates in `docs/requirements/05-platform-services.md` §1, so an in-place update keeps working credentials. Credentials SHALL be saved before a login attempt.
+
 v1 stores exactly **four** credential strings in the platform secure store. Nothing else
 uses secure storage (verified: no other `SecureStore.*` call exists outside the wrapper).
 
@@ -306,6 +308,10 @@ periodic refresh, backed by `BGTaskScheduler` on iOS and WorkManager on Android)
 - **Stop:** `stopGeofencing()` calls `stopGeofencingAsync` only if currently running.
 
 ### 4.2 Background order-sync task — `BACKGROUND_ORDER_SYNC_TASK`
+
+> **REQ-NTF-10** — The Android app SHALL run one unique 15-minute periodic WorkManager job that builds its own core, runs the menu check and the headless order-sync check and delivers the returned commands. Source: `05-platform-services.md` §4.2, §4.3, §4.5, §7.3, `notifications-new-menu.md` §3.1.
+
+> **REQ-NTF-13** — Background execution SHALL perform at most one Gourmet menu scrape at a time and SHALL NOT log in or fetch billing as part of the background body. Source: `05-platform-services.md` §4.2, `notifications-new-menu.md` §3.3, `AGENTS.md` threat model.
 (v1: constants.ts:32; notificationService.ts:77-94; notificationTasks.ts:82-112)
 - **Registration:** first check `BackgroundTask.getStatusAsync()`; if
   `BackgroundTaskStatus.Restricted`, do not register. Else, if not already registered,
@@ -318,6 +324,8 @@ periodic refresh, backed by `BGTaskScheduler` on iOS and WorkManager on Android)
   feature docs.
 
 ### 4.3 Background menu-check task — `BACKGROUND_MENU_CHECK`
+
+> **REQ-NTF-14** — Einstellungen → Diagnose on both platforms SHALL offer a control that runs the same body as the background task on demand. The labels are `Hintergrund-Sync ausführen` on iOS and `Hintergrund-Sync` on Android.
 (v1: src/app/src-rn/utils/backgroundMenuCheck.ts:18, 110-128)
 - **Registration:** if not already registered,
   `BackgroundTask.registerTaskAsync('BACKGROUND_MENU_CHECK', { minimumInterval: 15 })` (minutes).
@@ -350,6 +358,8 @@ periodic refresh, backed by `BGTaskScheduler` on iOS and WorkManager on Android)
   (called from notifications.tsx:181 on disable; notificationService.ts:293-302).
 
 ### 4.5 OS scheduler configuration (must match app.json — §7)
+
+> **REQ-NTF-06** — The iOS app SHALL register one `BGAppRefreshTask` with identifier `dev.radaiko.gourmetclient.menu-refresh` before launch finishes, keep one request pending, and run its work without blocking the main queue. Source: `05-platform-services.md` §4.2, §4.3, §4.5, `notifications-new-menu.md` §3.1.
 - iOS `Info.plist.UIBackgroundModes` = `["location", "processing"]`.
 - iOS `BGTaskSchedulerPermittedIdentifiers` = `["com.expo.modules.backgroundtask.processing"]`
   — the single background-task identifier expo-background-task registers under. v2's native
@@ -365,10 +375,14 @@ periodic refresh, backed by `BGTaskScheduler` on iOS and WorkManager on Android)
 
 ## 5. Notifications — permissions, handler, channels
 
+> **REQ-PLT-02** — The bridge SHALL execute the core's `FireNow`, `ScheduleAt` and `CancelPending` commands one to one and re-issuing an id SHALL replace the pending notification. On Android the channels `order-reminders` and `menu-updates` SHALL exist with the ids of `05-platform-services.md` §5.3. Notifications SHALL show while the app is in the foreground.
+
 Notification **scheduling and content** are owned by the feature docs. This section
 captures the platform mechanics v2 must reproduce.
 
 ### 5.1 Permission request flow
+
+> **REQ-NTF-11** — On API 33 and later the Android notification service SHALL check `POST_NOTIFICATIONS` before posting and post nothing when it is denied. Source: `05-platform-services.md` §5.1.
 Two request paths exist (both must be preserved as behaviors):
 
 1. `requestNotificationPermissions()` in notificationService.ts:40-47:
@@ -390,6 +404,8 @@ notifications present as: `shouldShowBanner: true`, `shouldShowList: true`,
 `shouldPlaySound: true`, `shouldSetBadge: false`. (No app-icon badge is ever set.)
 
 ### 5.3 Android notification channels
+
+> **REQ-NTF-12** — The Android app SHALL create the two notification channels with the documented ids, names, importance and vibration, and register `ScheduleAt` commands as alarms that fire while the device is idle. Source: `05-platform-services.md` §5.3, `notifications-daily-reminder.md` §4.
 Two channels are created (Android only):
 
 | Channel id | Name (German, user-visible) | Importance | Vibration | Created by (v1) |
@@ -474,6 +490,8 @@ exact.
 | `extra.eas.projectId` | `efb12eb3-0729-4ea2-a3db-8026d95db7d3` | EAS project id (N/A to v2 native) |
 
 ### 7.2 iOS
+
+> **REQ-NTF-07** — The iOS app SHALL be built with an `Info.plist` generated by xcodegen from the `info:` block of `project.yml`, because `INFOPLIST_KEY_*` settings cannot carry the background keys. Source: `05-platform-services.md` §4.5, §6, §7.2.
 - `ios.bundleIdentifier`: **`dev.radaiko.gourmetclient`** — v2 **must keep this exact bundle
   id** (and ship under the same team) for keychain credential takeover (§1.4). Note it does
   not match the `snackpilot`/`SnackPilot` naming — it retains the original GourmetClient id.
@@ -540,6 +558,8 @@ resource-bundle localization is required.
 ---
 
 ## 9. Summary of v2 takeover requirements
+
+> **REQ-PLT-06** — A failing, denied or missing platform call SHALL surface as a typed result and never panic or abort the process. A denied permission SHALL show the documented German alert and leave the related setting unchanged.
 
 1. **iOS:** ship v2 under bundle id `dev.radaiko.gourmetclient` (same team) so the default
    keychain access group is shared. Read `kSecClassGenericPassword` items with service

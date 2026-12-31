@@ -79,6 +79,12 @@ v1-only identities, retired with the RN toolchain (not carried to v2):
 
 ### 3.1 Orchestration: `ship.sh` (interactive, run locally)
 
+> **REQ-DST-03** — `make ship` SHALL select macOS and Windows independently alongside iOS/Android and include all four in `all`. Releases SHALL share semver/build metadata and use distinct `macos/v{version}` and `windows/v{version}` tags. Desktop failure SHALL prevent success bookkeeping. Dry-run SHALL leave version files, git, release history and build counters unchanged and SHALL NOT install, upload or distribute a release.
+
+`REQ-DST-03` belongs to the parked gpui desktop redesign (`archive/v2-gpui`); the
+current Compose release flow ships iOS and Android only. The v1 flow below is kept
+for historical reference.
+
 Exact v1 flow (v1: ship.sh:1-134):
 
 1. Read last shipped version from `.ship-history`; prompt for a strictly higher semver.
@@ -90,8 +96,8 @@ Exact v1 flow (v1: ship.sh:1-134):
    tag per selected platform, `git push` then `git push origin <tags>`.
 5. Append the version to `.ship-history`.
 
-CI (release.yml) does all building/submitting; nothing is built locally. v2 needs the
-same shape minus desktop: bump versions, commit, tag `ios/vX.Y.Z` and/or
+CI (release.yml) does all building/submitting; nothing is built locally. The current
+v2 Compose shape keeps iOS/Android: bump versions, commit, tag `ios/vX.Y.Z` and/or
 `android/vX.Y.Z`, push, let CI build and submit.
 
 ### 3.2 iOS — App Store (v1 mechanism: EAS)

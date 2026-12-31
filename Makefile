@@ -4,13 +4,13 @@ DEVOPS := tools/devops
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor clean check lint test test-lib spec-lint ui-check cmp-check mac-sync ios-run ios-archive android-run android-keystore android-upload package-macos package-macos-unsigned ship
+.PHONY: help doctor clean check lint test test-lib reqs-index reqs-check spec-lint ui-check cmp-check mac-sync ios-run ios-archive android-run android-keystore android-upload package-macos package-macos-unsigned ship
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN{FS=":.*?## "} {printf "  \033[1m%-18s\033[0m %s\n", $$1, $$2}'
 
-check: lint test test-lib spec-lint ui-check cmp-check ## Local mirror of CI: fmt, clippy, core tests, shell helpers, spec validation, model, bridge
+check: lint test test-lib reqs-check ui-check cmp-check ## Local mirror of CI: fmt, clippy, core tests, shell helpers, requirement index, model, bridge
 
 lint: ## Rust formatting and lints
 	cd src/core && cargo fmt --all --check
@@ -23,8 +23,15 @@ test-lib: ## Unit tests for the devops shell helpers
 	@bash $(DEVOPS)/test-lib.sh
 	@bash $(DEVOPS)/test-package-macos.sh
 	@bash $(DEVOPS)/test-update-manifest.sh
+	@bash $(DEVOPS)/test-requirements-index.sh
 
-spec-lint: ## OpenSpec validation
+reqs-index: ## Regenerate the requirement index from docs/requirements markers
+	python3 $(DEVOPS)/requirements-index.py --write
+
+reqs-check: ## Lint the requirement index, manifest references and @req tags
+	python3 $(DEVOPS)/requirements-index.py --check
+
+spec-lint: ## Optional OpenSpec change validation (needs openspec CLI; not in make check)
 	OPENSPEC_TELEMETRY=0 openspec validate --all --strict --no-interactive
 
 # The gpui app crate (desktop, parked; see archive/v2-gpui) needs system graphics libraries

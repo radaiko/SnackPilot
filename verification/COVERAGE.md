@@ -95,9 +95,10 @@ pending owner confirmation).
 | REQ-UI-15 | unclassified | no | — | — | — | — |
 | REQ-DST-04 | unclassified | no | — | — | — | — |
 
-The six `unclassified` rows are referenced by `@req` tags but exist only in unarchived
-change deltas (`openspec/changes/{desktop-ui-redesign,mobile-ui-rework}`), not in
-`openspec/specs/`.
+At `81aab67` the six `unclassified` rows were referenced by `@req` tags but existed
+only in unarchived change deltas, not in the old `openspec/specs/` inventory. The
+requirement source is now `docs/requirements/requirements.yaml` (all 72 IDs); this
+matrix is the historical snapshot and its classifications are unchanged.
 
 ## What "verified" does and does not mean here
 
