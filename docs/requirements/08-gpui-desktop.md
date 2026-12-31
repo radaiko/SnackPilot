@@ -1,10 +1,12 @@
 # 08 — gpui-kit UI and the desktop addendum
 
-Supersedes the "iOS and Android only" scope of v2: the app now has **one Rust UI**
-(`src/ui`, gpui-pre + gpui-kit) that runs on iOS, Android and, as a shipped
-desktop platform, in a macOS window. The native SwiftUI and Compose shells were
-removed in task 6.1; `src/core` is unchanged and still owns scraping, parsing,
-caching, notifications and demo mode.
+Historical addendum for the parked gpui-kit UI (`archive/v2-gpui`). The shipped
+v2 app is the Compose Multiplatform UI in `src/ui-cmp`; the gpui tree under
+`src/ui` (gpui-pre + gpui-kit, iOS/Android hosts and the macOS desktop target)
+is parked. This document records the gpui-era desktop layout, durable-data and
+updater/packaging requirements kept in the requirement index. `src/core` is
+unchanged and still owns scraping, parsing, caching, notifications and demo
+mode.
 
 ## Layout
 

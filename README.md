@@ -23,8 +23,9 @@ bridge:
 The previous gpui-kit Rust UI (`src/ui/app`, `src/ui/ios`, `src/ui/android`,
 `src/ui/desktop`) and its desktop tooling remain for the parked desktop target only.
 
-`make check` runs the core suites, the shell helper tests, spec validation, `make ui-check`
-(model fmt/clippy/tests) and `make cmp-check` (bridge fmt/clippy/tests). The Compose
+`make check` runs the core suites, the shell helper tests, requirement index validation
+(`make reqs-check`), `make ui-check` (model fmt/clippy/tests) and `make cmp-check`
+(bridge fmt/clippy/tests). The Compose
 shared desktop tests run with `./gradlew :shared:desktopTest` in `src/ui-cmp` (after
 `bash tools/devops/cmp-bindings.sh kotlin`). See
 [`docs/requirements/08-gpui-desktop.md`](docs/requirements/08-gpui-desktop.md) for the

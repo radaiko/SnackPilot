@@ -77,7 +77,7 @@ assert 'grep -q "source: \"docs/requirements/ui.md#1-buttons-1\"" "$tmp/docs/req
 assert 'grep -q "source: \"docs/requirements/ui.md#2-rows\"" "$tmp/docs/requirements/requirements.yaml"' 'supports inline lists with trailing comments'
 
 # Stale generated index (statement changed, IDs unchanged).
-sed -i 's/Buttons SHALL be 48 px high./Buttons SHALL be 44 px high./' "$tmp/docs/requirements/ui.md"
+sed 's/Buttons SHALL be 48 px high./Buttons SHALL be 44 px high./' "$tmp/docs/requirements/ui.md" > "$tmp/ui.new" && mv "$tmp/ui.new" "$tmp/docs/requirements/ui.md"
 expect_fail 'rejects a stale index' 'requirements.yaml is stale' python3 "$script" --root "$tmp" --check
 restore
 
@@ -93,8 +93,21 @@ restore
 printf '\n> **REQ-UI-04** missing separator\n' >> "$tmp/docs/requirements/ui.md"
 expect_fail 'rejects a malformed marker' 'malformed requirement marker' python3 "$script" --root "$tmp" --check
 restore
+printf '\n> **REQ-UI-04* missing close star\n' >> "$tmp/docs/requirements/ui.md"
+expect_fail 'rejects a marker with broken bold syntax' 'malformed requirement marker' python3 "$script" --root "$tmp" --check
+restore
+printf '\n  > **REQ-UI-04** — Indented.\n' >> "$tmp/docs/requirements/ui.md"
+expect_fail 'rejects an indented marker' 'must not be indented' python3 "$script" --root "$tmp" --check
+restore
 printf '\n> **REQ-UI-04** —\n' >> "$tmp/docs/requirements/ui.md"
 expect_fail 'rejects an empty marker statement' 'empty statement' python3 "$script" --root "$tmp" --check
+restore
+
+# Quoted manifest keys must work the same as plain keys.
+sed 's/^not_applicable:/"not_applicable":/; s/^journeys:/"journeys":/' "$tmp/verification.yaml" > "$tmp/verification.yaml.new"
+mv "$tmp/verification.yaml.new" "$tmp/verification.yaml"
+assert 'python3 "$script" --root "$tmp" --write >/dev/null && python3 "$script" --root "$tmp" --check >/dev/null' 'parses quoted manifest keys'
+assert 'grep -q "required_layers: \[unit, simulator\]" "$tmp/docs/requirements/requirements.yaml"' 'quoted journeys keep required layers'
 restore
 
 # Unknown manifest references.
@@ -105,12 +118,12 @@ expect_fail 'rejects an unknown waiver reference' 'unknown requirement REQ-UI-99
 restore
 
 # Wrong manifest requirement source/path.
-sed -i 's|path: docs/requirements/requirements.yaml|path: openspec/specs|' "$tmp/verification.yaml"
+sed 's|path: docs/requirements/requirements.yaml|path: openspec/specs|' "$tmp/verification.yaml" > "$tmp/verification.yaml.new" && mv "$tmp/verification.yaml.new" "$tmp/verification.yaml"
 expect_fail 'rejects a wrong manifest requirement path' 'requirements.path must be' python3 "$script" --root "$tmp" --check
 restore
 
 # Unsupported manifest syntax must fail loudly, not drop references.
-sed -i 's/    required: \[unit\]  # trailing comment/    required: {bad: syntax}/' "$tmp/verification.yaml"
+sed 's/    required: \[unit\]  # trailing comment/    required: {bad: syntax}/' "$tmp/verification.yaml" > "$tmp/verification.yaml.new" && mv "$tmp/verification.yaml.new" "$tmp/verification.yaml"
 expect_fail 'rejects unsupported manifest syntax' 'unsupported|inline maps|expected' python3 "$script" --root "$tmp" --check
 restore
 

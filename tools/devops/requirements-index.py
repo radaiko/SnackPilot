@@ -26,7 +26,8 @@ from typing import Any
 
 ID_PATTERN = r"REQ-[A-Z]+-\d+"
 ID_RE = re.compile(rf"^{ID_PATTERN}$")
-MARKER_RE = re.compile(r"^>\s*\*\*(REQ-[^*]*)\*\*\s*(.*)$")
+MARKER_START_RE = re.compile(r"^(\s*)>\s*\*\*\s*REQ-")
+MARKER_FULL_RE = re.compile(r"^> \*\*(REQ-[^*]+)\*\* [—-]\s*(.*)$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 TAG_RE = re.compile(rf"@req\s+({ID_PATTERN})\b")
 MANIFEST_SOURCE = "yaml"
@@ -195,10 +196,16 @@ def _split_mapping(content: str, lineno: int) -> tuple[str, str] | None:
             if ch in ('"', "'"):
                 quote = ch
             elif ch == ":" and (i + 1 == len(content) or content[i + 1] in " \t"):
-                key = content[:i].strip()
-                if not key:
+                key_text = content[:i].strip()
+                if not key_text:
                     raise YamlError(f"line {lineno}: empty mapping key")
-                return key, content[i + 1 :].strip()
+                if key_text[0] in ('"', "'"):
+                    key, end = _parse_quoted(key_text, lineno)
+                    if key_text[end:].strip():
+                        raise YamlError(f"line {lineno}: unexpected trailing content in mapping key")
+                else:
+                    key = key_text
+                return str(key), content[i + 1 :].strip()
         i += 1
     return None
 
@@ -300,22 +307,24 @@ def discover_markers(root: Path) -> list[dict[str, Any]]:
                 slug_counts[base] = count + 1
                 heading_slug = base if count == 0 else f"{base}-{count}"
                 continue
-            marker = MARKER_RE.match(line)
-            if not marker:
+            start = MARKER_START_RE.match(line)
+            if not start:
                 continue
-            req_id, rest = marker.group(1), marker.group(2).strip()
             where = f"{rel}:{lineno}"
+            if start.group(1):
+                errors.append(f"{where}: requirement marker must not be indented")
+                continue
+            marker = MARKER_FULL_RE.match(line)
+            if not marker:
+                errors.append(f"{where}: malformed requirement marker")
+                continue
+            req_id, statement = marker.group(1), marker.group(2).strip()
             if not ID_RE.fullmatch(req_id):
                 errors.append(f"{where}: invalid requirement id {req_id!r}")
                 continue
             if req_id in seen:
                 errors.append(f"{where}: duplicate requirement id {req_id}")
                 continue
-            sep = re.match(r"^[—-]\s*(.*)$", rest)
-            if not sep:
-                errors.append(f"{where}: malformed requirement marker for {req_id}")
-                continue
-            statement = sep.group(1).strip()
             if heading_slug is None:
                 errors.append(f"{where}: {req_id} has no enclosing heading")
                 continue
