@@ -2,19 +2,7 @@ name: requirements
 
 on:
   push:
-    paths:
-      - "docs/requirements/**"
-      - "verification.yaml"
-      - "tools/devops/requirements-index.py"
-      - "tools/devops/test-requirements-index.sh"
-      - ".github/workflows/requirements.yml"
   pull_request:
-    paths:
-      - "docs/requirements/**"
-      - "verification.yaml"
-      - "tools/devops/requirements-index.py"
-      - "tools/devops/test-requirements-index.sh"
-      - ".github/workflows/requirements.yml"
   workflow_dispatch:
 
 permissions:

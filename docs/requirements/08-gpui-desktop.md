@@ -169,8 +169,9 @@ alerts remain replaced by the themed modal.
 
 > **REQ-UPD-21** — `docs/requirements/08-gpui-desktop.md` SHALL describe the published desktop artifacts and the updater behaviour, and SHALL NOT state that no updater or no public ZIP exists.
 
-The desktop app reads the signed manifest (`SnackPilot-manifest-<platform>.json`
-and its `.sig`) from the newest `desktop/vX.Y.Z` GitHub release. It checks on
+The parked gpui desktop app described by this addendum reads the signed manifest
+(`SnackPilot-manifest-<platform>-<architecture>.json` and its `.sig`) from the
+newest `desktop/vX.Y.Z` GitHub release. It checks on
 launch and every 24 hours while "Automatisch nach Updates suchen" is on (persisted,
 default on), and on "Jetzt prüfen". A candidate is accepted only after the Ed25519
 signature over the manifest verifies and, for the downloaded artifact, the SHA-256
