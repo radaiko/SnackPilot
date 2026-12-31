@@ -49,6 +49,7 @@ fn model(dir: &Path, fake: &Arc<FakePlatform>) -> AppModel {
 
 // @req REQ-UI-05
 #[test]
+/// @req REQ-NTF-04
 fn defaults_are_system_reminder_off_with_no_stored_time() {
     let dir = temp_dir("defaults");
     let fake = Arc::new(FakePlatform::new());

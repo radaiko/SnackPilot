@@ -680,6 +680,7 @@ fn mobile_mixed_pending_submit_includes_other_days() {
 
 #[test]
 /// @req REQ-PLT-03
+/// @req REQ-NTF-04
 fn the_location_reminder_target_persists_and_refuses_values_outside_the_window() {
     let dir = temp_dir("location-time");
     {

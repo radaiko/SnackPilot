@@ -1222,6 +1222,7 @@ fn repeat_or_busy_command_is_rejected() {
 
 #[test]
 /// @req REQ-UI-11
+/// @req REQ-NTF-08
 fn refresh_dispatches_the_flow_of_the_active_tab() {
     use chrono::{Local, Timelike};
     use chrono_tz::Europe::Vienna;

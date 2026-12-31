@@ -1,0 +1,34 @@
+# @req REQ-NTF-05
+# Turning the daily reminder on asks for notification permission first; on denial the
+# v1 alert appears and the switch stays off (settings.md §7.1).
+appId: dev.radaiko.gourmetclient.cmp
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions:
+      notifications: deny
+# Android 13+ asks at launch; deny it so the gate is exercised.
+- tapOn:
+    text: "Don’t allow|Don’t Allow|Don't allow"
+    optional: true
+- assertVisible: "Kantine-Zugangsdaten"
+- tapOn:
+    id: "login-username"
+- inputText: "demo"
+- tapOn:
+    id: "login-password"
+- inputText: "demo1234!"
+- tapOn:
+    id: "login-save"
+- assertVisible: "Menüplan"
+- tapOn: "Einstellungen"
+- assertVisible: "Benachrichtigungen"
+- tapOn: "Benachrichtigungen"
+- assertVisible: "Bestell-Erinnerung"
+- tapOn:
+    id: "reminder-toggle"
+- assertVisible: "Berechtigung fehlt"
+- assertVisible: "Benachrichtigungen werden für diese Funktion benötigt.*"
+- tapOn: "OK"
+- assertNotVisible: "Uhrzeit"
