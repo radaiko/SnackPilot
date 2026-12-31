@@ -26,7 +26,7 @@ from typing import Any
 
 ID_PATTERN = r"REQ-[A-Z]+-\d+"
 ID_RE = re.compile(rf"^{ID_PATTERN}$")
-MARKER_START_RE = re.compile(r"^(\s*)>\s*\*\*\s*REQ-")
+MARKER_START_RE = re.compile(r"^(\s*)>\s*(?:\*+\s*)?REQ-")
 MARKER_FULL_RE = re.compile(r"^> \*\*(REQ-[^*]+)\*\* [—-]\s*(.*)$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 TAG_RE = re.compile(rf"@req\s+({ID_PATTERN})\b")

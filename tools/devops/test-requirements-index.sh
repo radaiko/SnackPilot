@@ -94,7 +94,13 @@ printf '\n> **REQ-UI-04** missing separator\n' >> "$tmp/docs/requirements/ui.md"
 expect_fail 'rejects a malformed marker' 'malformed requirement marker' python3 "$script" --root "$tmp" --check
 restore
 printf '\n> **REQ-UI-04* missing close star\n' >> "$tmp/docs/requirements/ui.md"
-expect_fail 'rejects a marker with broken bold syntax' 'malformed requirement marker' python3 "$script" --root "$tmp" --check
+expect_fail 'rejects a marker with broken closing bold syntax' 'malformed requirement marker' python3 "$script" --root "$tmp" --check
+restore
+printf '\n> *REQ-UI-04** broken opening bold syntax\n' >> "$tmp/docs/requirements/ui.md"
+expect_fail 'rejects a marker with broken opening bold syntax' 'malformed requirement marker' python3 "$script" --root "$tmp" --check
+restore
+printf '\n> REQ-UI-04 no bold syntax\n' >> "$tmp/docs/requirements/ui.md"
+expect_fail 'rejects a blockquote declaration without bold syntax' 'malformed requirement marker' python3 "$script" --root "$tmp" --check
 restore
 printf '\n  > **REQ-UI-04** — Indented.\n' >> "$tmp/docs/requirements/ui.md"
 expect_fail 'rejects an indented marker' 'must not be indented' python3 "$script" --root "$tmp" --check
