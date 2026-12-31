@@ -149,6 +149,8 @@ There is deliberately no in-app re-prompt flow.
 
 ### 3.3 Task algorithm (exact order)
 
+> **REQ-NTF-08** — Both shells SHALL deliver the `FireNow` command returned by the menu check and the commands returned by an orders fetch, in the foreground and the background, instead of discarding them. Source: `notifications-new-menu.md` §3.3, §3.4, `orders.md` §8.
+
 `backgroundMenuCheckTask()` (v1: backgroundMenuCheck.ts:32-107). Runs headless — no UI.
 Every step below that logs uses `appendLogEntry('menu-check', level, event, detail?)`,
 which is a no-op unless the diagnostic log is activated (see
@@ -203,6 +205,8 @@ Behavioral consequences to preserve:
   the next non-empty scrape counts as all-new. This is v1 behavior as coded.
 
 ### 3.4 OS notification content (exact)
+
+> **REQ-NTF-09** — The iOS notification service SHALL present a `FireNow` command immediately with no trigger and schedule a `ScheduleAt` command with a time-interval trigger. Source: `notifications-new-menu.md` §3.4, `notifications-cancel-reminder.md` §4, `05-platform-services.md` §5.2.
 
 Fired immediately (`trigger: null`) via the local-notifications API
 (v1: backgroundMenuCheck.ts:73-81):

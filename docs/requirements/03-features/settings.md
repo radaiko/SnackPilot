@@ -368,6 +368,10 @@ focus (so a recording that expired while the user was away is reflected)
 
 ### 7.1 Section `Bestell-Erinnerung` (daily order reminder)
 
+> **REQ-NTF-04** — Both shells SHALL default the daily reminder to off at 11:00, hydrate it from the core KV and clamp the time to the window 11:00-13:45 before storing it. Source: `notifications-daily-reminder.md` §9, `settings.md` §7.1; the shipped default of 08:00 made the core refuse to fire.
+
+> **REQ-NTF-05** — Turning the daily reminder on SHALL first request notification permission and, when denied, show the `Berechtigung fehlt` alert and change nothing. Source: `settings.md` §7.1, `notifications-daily-reminder.md` §9 step 1.
+
 Hint: `Tägliche Erinnerung an deine Bestellung`.
 
 **Toggle** labeled `Aktiviert` (v1: src/app/app/notifications.tsx:116-133):

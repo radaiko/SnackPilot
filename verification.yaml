@@ -1,9 +1,10 @@
 # reqverify manifest for SnackPilot (feat/cmp-port, the Compose Multiplatform port).
 #
-# Requirement source: openspec/specs (read-only here; the specs are the gpui-era
-# inventory). Waivers below record where the Compose port supersedes a gpui-specific
-# requirement; they are manifest decisions, NOT edits to openspec/specs, and need the
-# owner's confirmation before the spec is reconciled.
+# Requirement source: docs/requirements/requirements.yaml, the generated
+# index over the REQ markers in docs/requirements/ (the single requirement
+# authority). Waivers below record where the Compose port supersedes a
+# gpui-specific requirement; they are manifest decisions and need the owner's
+# confirmation before the requirement is reconciled.
 #
 # Layers:
 #   unit            - Rust core / model / bridge tests and Kotlin desktopTest, ingested
@@ -14,8 +15,8 @@
 #   release         - packaged-artifact inspection (Info.plist, signatures, manifests)
 schema_version: 1
 requirements:
-  source: openspec
-  path: openspec/specs
+  source: yaml
+  path: docs/requirements/requirements.yaml
   id_pattern: "REQ-[A-Z]+-\\d+"
 test_roots:
   - src/core

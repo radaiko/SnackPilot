@@ -17,6 +17,8 @@ Related docs:
 
 ## 1. Appearance model
 
+> **REQ-UI-05** — The app SHALL support the System, Hell and Dunkel preferences and the five accents Orange, Smaragd, Beere, Gold and Ozean with the hex values of `04-ui-ux.md` §8, persist both independently, and re-render immediately without restart. System SHALL follow the OS appearance live.
+
 Appearance is controlled by **two independent user settings** (v1: src/app/src-rn/store/themeStore.ts:9-14):
 
 | Setting | Type | Allowed values | Default |
@@ -307,6 +309,8 @@ dedicated `/appearance` screen with 40px circles and an Ionicons `checkmark` ico
 ---
 
 ## 6. Alternate app icons
+
+> **REQ-PLT-05** — Changing the accent colour SHALL switch the app icon to the matching alternate (iOS alternate icon, Android launcher alias) as in the themes spec, and only on explicit user change, not at startup.
 
 The home-screen app icon tracks the selected accent color. Five icon variants exist; the
 **orange icon is the app's primary/default icon**, the other four are alternates.

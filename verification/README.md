@@ -1,8 +1,10 @@
 # Requirement verification (reqverify)
 
 `verification.yaml` at the repo root is the reqverify manifest for the Compose
-Multiplatform port (`feat/cmp-port`). It joins the requirements in `openspec/specs/`
-with two kinds of evidence:
+Multiplatform port (`feat/cmp-port`). It joins the requirements in
+`docs/requirements/requirements.yaml` — the generated index over the `REQ-...`
+markers in `docs/requirements/` (regenerate with `make reqs-index`, lint with
+`make reqs-check`) — with two kinds of evidence:
 
 - **traceability** — `@req REQ-...` tags on test definitions;
 - **execution evidence** — run records written to `verification/runs/` (git-ignored),
@@ -67,17 +69,21 @@ pushed commit.
 
 ## Scope and waivers
 
-`openspec/specs/` is the gpui-era requirement inventory and is **not edited here**.
-27 of its 60 requirements are marked `not_applicable` in `verification.yaml` because the
-Compose port supersedes them: the gpui-specific shell requirements (`REQ-UI-01`, `-02`,
-`-03`, `-07`, `-09`), the desktop fallbacks (`REQ-PLT-07`) and the desktop updater
-(`REQ-UPD-01` … `-21`, "Updates is dropped in v2" in `docs/port/02-status.md`).
+`docs/requirements/` is the single requirement authority; `requirements.yaml` is its
+generated machine-readable index. 27 of the 72 requirements are marked
+`not_applicable` in `verification.yaml` because the Compose port supersedes them: the
+gpui-specific shell requirements (`REQ-UI-01`, `-02`, `-03`, `-07`, `-09`), the desktop
+fallbacks (`REQ-PLT-07`) and the desktop updater (`REQ-UPD-01` … `-21`, "Updates is
+dropped in v2" in `docs/port/02-status.md`).
 
 **Those waivers are manifest decisions pending the owner's confirmation.** If the owner
-rejects a waiver, delete its entry and the requirement returns to scope.
+rejects a waiver, delete its entry in `verification.yaml`, run `make reqs-index`, and
+the requirement returns to scope.
 
-The remaining 33 requirements carry the layer set a port of their kind needs; for the
-UI requirements that includes rendered evidence on both shipped platforms.
+The 33 requirements with journeys carry the layer set a port of their kind needs; for
+the UI requirements that includes rendered evidence on both shipped platforms. The 12
+requirements introduced by the active gpui redesign changes (`REQ-DST-01..04`,
+`REQ-UI-10..16`, `REQ-SCR-10`) have no journey yet and stay unclassified.
 
 ## Current state (commit `81aab67`)
 
@@ -110,10 +116,10 @@ Key points:
   so no UI observation was captured and the gateway cannot run Maestro flows on it.
 - **Blocked by device availability**: physical background/geofence delivery
   (`REQ-NTF-06/-09/-10`, `REQ-SCR-08`, `REQ-PLT-03`) needs an unlocked physical device.
-- **Spec inventory**: the six `unclassified` rows (`REQ-UI-10..16`, `REQ-DST-04`) are
-  referenced by tags but live only in the unarchived change deltas
-  (`openspec/changes/{desktop-ui-redesign,mobile-ui-rework}`); `openspec/specs` remains
-  the requirement source and was not edited.
+- **Requirement index**: at `81aab67` six `unclassified` rows (`REQ-UI-10..16`,
+  `REQ-DST-04`) were referenced by tags but absent from the old `openspec/specs`
+  inventory. They now live in `docs/requirements/requirements.yaml` with all 72 IDs;
+  the matrix above is the historical snapshot and its classifications are unchanged.
 - **Scenario scope**: the broad gate flows tag eleven IDs but cover one happy-path
   walkthrough; a `verified` layer verdict does not establish every scenario in the
   requirement. See COVERAGE.md.

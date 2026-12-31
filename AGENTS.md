@@ -13,6 +13,12 @@ Ventopay directly.
 
 `docs/requirements/` is authoritative, extracted and verified from v1.4.5. When code
 and docs disagree, treat it as a defect in one of them and resolve it explicitly.
+Each requirement carries a `REQ-...` one-line statement marker in its source section;
+the machine-readable index `docs/requirements/requirements.yaml` is generated from
+those markers and the `verification.yaml` journeys/layers by `make reqs-index` and
+validated by `make reqs-check` (part of `make check`). Never edit the generated index
+by hand; change the marker or manifest and regenerate. `openspec/specs/` is retired:
+requirements live only in `docs/requirements/`.
 
 **Never deviate from the scraping specs** (`01-gourmet-scraping.md`,
 `02-ventopay-scraping.md`): the exact request sequences, headers, encodings and
@@ -24,12 +30,14 @@ ID and package `dev.radaiko.gourmetclient` must not change.
 ## Commands
 
 ```sh
-make check      # local mirror of CI: fmt, clippy, core tests, shell helpers, spec lint, model, bridge
+make check      # local mirror of CI: fmt, clippy, core tests, shell helpers, requirement index, model, bridge
 make lint       # cargo fmt --check + clippy
 make test       # cargo test for the workspace
+make reqs-index # regenerate docs/requirements/requirements.yaml from docs markers + verification.yaml
+make reqs-check # validate the requirement index, manifest references and @req tags
 make ui-check   # snackpilot-model fmt/clippy/tests (src/ui)
 make cmp-check  # CMP bridge fmt/clippy/tests (src/ui-cmp/bridge)
-make spec-lint  # openspec validate --all --strict --no-interactive
+make spec-lint  # optional OpenSpec change validation (needs openspec CLI; not in make check)
 make doctor     # required build tools
 ```
 
@@ -37,10 +45,13 @@ Run `make check` before claiming done. Do not invent alternatives.
 
 ## The loop
 
-Every feature starts as an OpenSpec change written by `spec` with the human. The change
-declares its domain (`core`, `ui`, `architectural`) and every task its `tier`, `files`,
-`deps`, `reqs` and done bar. A goal session then runs the `dispatch` skill: one `coder`
-subagent per task, `make check`, one `review`, merge, tick.
+Every feature starts as an OpenSpec change written by `spec` with the human. OpenSpec
+is used only for the change/task workflow under `openspec/changes/` (proposal, design,
+tasks); requirements themselves live in `docs/requirements/` and their generated index,
+not in `openspec/specs/`. The change declares its domain (`core`, `ui`, `architectural`)
+and every task its `tier`, `files`, `deps`, `reqs` and done bar. A goal session then
+runs the `dispatch` skill: one `coder` subagent per task, `make check`, one `review`,
+merge, tick.
 
 | Step | Agent | Model |
 | --- | --- | --- |
@@ -87,8 +98,8 @@ subagent per task, `make check`, one `review`, merge, tick.
 
 Never, without explicit approval in the conversation:
 
-- edit `docs/requirements/`, `openspec/specs/`, CI config, or dependency manifests
-  (`Cargo.toml`, `Cargo.lock`)
+- edit `docs/requirements/` (including the generated requirement index), CI config, or
+  dependency manifests (`Cargo.toml`, `Cargo.lock`)
 - change a Gourmet or Ventopay request shape
 - force-push, rewrite shared history, or push to `main` outside the loop's merge
 - read or print secrets, credentials or cookie jars

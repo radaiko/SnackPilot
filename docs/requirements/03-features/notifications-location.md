@@ -75,6 +75,8 @@ region monitoring on iOS and Play-services geofencing on Android. v2 equivalents
 
 ## 3. Geofence lifecycle
 
+> **REQ-PLT-03** — The bridge SHALL monitor one 500 m region with identifier `company` once a company location is saved, start it idempotently, and deliver Enter and Exit events to the model even when the OS relaunches the app in the background. Location notifications SHALL never be scheduled while no company location is saved; a stale Enter/Exit event SHALL retract pending location notices instead. The "Always" location permission flow and its German alerts SHALL match `04-ui-ux.md` §3.8.
+
 `startGeofencing()` (v1: src/app/src-rn/utils/notificationService.ts:49-68):
 
 1. No-op if `companyLocation` is null.

@@ -79,6 +79,8 @@ v1-only identities, retired with the RN toolchain (not carried to v2):
 
 ### 3.1 Orchestration: `ship.sh` (interactive, run locally)
 
+> **REQ-DST-03** — `make ship` SHALL select macOS and Windows independently alongside iOS/Android and include all four in `all`. Releases SHALL share semver/build metadata and use distinct `macos/v{version}` and `windows/v{version}` tags. Desktop failure SHALL prevent success bookkeeping. Dry-run SHALL leave version files, git, release history and build counters unchanged and SHALL NOT install, upload or distribute a release.
+
 Exact v1 flow (v1: ship.sh:1-134):
 
 1. Read last shipped version from `.ship-history`; prompt for a strictly higher semver.

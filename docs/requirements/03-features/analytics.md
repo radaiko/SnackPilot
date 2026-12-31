@@ -27,6 +27,8 @@ and `03-features/notifications-new-menu.md`. This doc owns the event schema and 
 
 ## 1. Provider and endpoint
 
+> **REQ-PLT-04** — The bridge SHALL forward every event the core emits and the per-launch event `app.launched` to the self-hosted Aptabase endpoint without user ids, device tokens or IPs. A send failure SHALL NOT block or crash the app.
+
 | Item | Value | Provenance |
 |---|---|---|
 | Provider | TelemetryDeck | (v1: src/app/src-rn/utils/analytics.ts:2) |

@@ -430,6 +430,8 @@ less specific. Later menu items overwrite earlier ones on key collision.
 
 ## 8. Store behavior, caching, and side effects
 
+> **REQ-NTF-02** — After a successful orders fetch the core SHALL run the geofence-notice cancel, the daily-reminder check and the cancel-reminder check and return their commands to the caller; a failed fetch SHALL return none. Source: `orders.md` §8, `notifications-daily-reminder.md` §2, `notifications-cancel-reminder.md` §3.
+
 (v1: src/app/src-rn/store/orderStore.ts)
 
 State: `orders[]`, `loading`, `cancellingId` (positionId being cancelled or null), `error`.

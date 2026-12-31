@@ -1,9 +1,14 @@
 schema: spec-driven
 
 context: |
-  gpui-kit UI over a shared Rust core for iOS, Android and desktop. docs/requirements/ is authoritative.
-  Never deviate from the scraping specs in docs/requirements/01 and 02: deviations can get user accounts banned.
-  Forgejo is the source of truth; GitHub is a public mirror, so nothing internal goes into the repository.
+  docs/requirements/ is the single requirement authority; its REQ-... markers
+  generate docs/requirements/requirements.yaml via make reqs-index, checked
+  by make reqs-check. OpenSpec is only the change/task workflow under
+  openspec/changes/; openspec/specs/ is retired.
+  Never deviate from the scraping specs in docs/requirements/01 and 02:
+  deviations can get user accounts banned.
+  Forgejo is the source of truth; GitHub is a public mirror, so nothing internal
+  goes into the repository.
 
 rules:
   tasks:

@@ -203,6 +203,8 @@ If `checkDailyReminder()` itself throws inside the background task, the task log
 
 ## 9. Settings and persistence
 
+> **REQ-NTF-01** — The core SHALL persist the daily-reminder enabled flag and time in its key-value store under the v1 keys and formats, and expose accessors so a headless caller needs no shell state. Source: `notifications-daily-reminder.md` §9, `05-platform-services.md` §2.
+
 ### Storage (v1 mechanism: AsyncStorage — unencrypted app-local key-value store)
 
 (v1: src/app/src-rn/utils/reminderStorage.ts:1-45; behavior locked by
