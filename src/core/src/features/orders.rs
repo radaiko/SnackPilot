@@ -326,6 +326,14 @@ mod tests {
             .timestamp_millis()
     }
 
+    /// A 2026-02-10 host-local instant whose Vienna date differs when host tz != Vienna.
+    fn local_day_with_vienna_mismatch() -> i64 {
+        [local_ms(2026, 2, 10, 23, 59), local_ms(2026, 2, 10, 0, 1)]
+            .into_iter()
+            .find(|&ms| vienna_date_key(ms) != "2026-02-10")
+            .unwrap_or_else(|| local_ms(2026, 2, 10, 12, 0))
+    }
+
     /// Wrap a live GourmetApi in a provider (stores now take `Arc<GourmetProvider>`).
     fn gp(api: Arc<GourmetApi>) -> Arc<GourmetProvider> {
         Arc::new(GourmetProvider::new(api, Arc::new(SystemClock)))
@@ -549,7 +557,8 @@ mod tests {
     }
 
     /// REQ-NTF-02: the geofence retract compares the order's local calendar day against
-    /// Vienna-today. Local 23:30 on 10.02 is 11.02 in Vienna but still an order for today.
+    /// Vienna-today. Pick a host-local 10.02 instant that lands on another Vienna day
+    /// whenever the host zone differs from Vienna (they coincide on a Vienna host).
     // @req REQ-NTF-02
     #[tokio::test]
     async fn post_fetch_geofence_retract_uses_order_local_calendar_date() {
@@ -562,9 +571,8 @@ mod tests {
                 epoch_ms: vienna_ms(2026, 2, 10, 8, 0),
             }),
         );
-        let order_ms = local_ms(2026, 2, 10, 23, 30);
+        let order_ms = local_day_with_vienna_mismatch();
         assert_eq!(local_date_key(order_ms), "2026-02-10");
-        assert_eq!(vienna_date_key(order_ms), "2026-02-11");
 
         let cmds = store.post_fetch_notifications(&[order("POS-001", order_ms)]);
 
@@ -738,13 +746,12 @@ mod tests {
 
     /// @req REQ-SCR-02
     /// Order dates are parsed as device-local midnight, so the cutoff must key off the
-    /// order's local calendar day. Device-local 23:30 on 10.02 is already 11.02 in Vienna;
-    /// at 09:30 Vienna the order for local-today is cutoff-blocked and must not be sent.
+    /// order's local calendar day. At 09:30 Vienna the order for local-today is
+    /// cutoff-blocked and must not be sent.
     #[tokio::test]
     async fn cancel_cutoff_uses_order_local_calendar_date() {
-        let order_ms = local_ms(2026, 2, 10, 23, 30);
+        let order_ms = local_day_with_vienna_mismatch();
         assert_eq!(local_date_key(order_ms), "2026-02-10");
-        assert_eq!(vienna_date_key(order_ms), "2026-02-11");
 
         let t = Arc::new(CapturingTransport::new());
         let g = logged_in_gourmet(&t).await;
